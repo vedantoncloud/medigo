@@ -6,12 +6,12 @@
 - **Phase 2.5:** Deployment build fix (Resolved Tailwind/PostCSS integration issues).
 
 ## Current Phase
-- **Phase 3:** Database and authentication.
+- **Phase 3:** Customer application (Database schema, mock data, medicine list implementation).
 
 ## Pending Tasks
 - Implement Supabase integration.
 - Implement authentication flow.
-- Design database schema.
+- Complete search, cart, and checkout modules.
 
 ## Known Bugs
 - None (initial UI components).
