@@ -7,12 +7,12 @@
 - **Phase 3:** Customer application (Database schema, mock data, medicine list implementation).
 - **Phase 4:** Professional UI/UX Redesign (Homepage, Navbar, Hero, Medicine List).
 - **Phase 4 (Completed):** Pharmacy Dashboard (Dashboard UI, Summary stats, Functional Order Management, DB schema).
+- **Phase 5:** Authentication & Security (Supabase Auth, Login/Register UI, Protected Routes).
 
 ## Current Phase
-- **Phase 5:** Authentication and Security.
+- **Phase 6:** Cart and Checkout Logic.
 
 ## Pending Tasks
-- Implement Supabase Auth (Customer & Pharmacy).
 - Complete search, cart, and checkout logic.
 - Implement prescription verification flow.
 - Inventory management module.
