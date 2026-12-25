@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { PharmacyDashboard } from './components/pharmacy/Dashboard';
 import { MedicineList } from './components/MedicineList';
 import { AuthPage } from './components/auth/AuthPage';
+import { CartPage } from './components/cart/Cart';
 import { Search, ShoppingCart, User, MapPin, ChevronDown } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
@@ -18,6 +19,9 @@ const CustomerHome = () => (
           </div>
         </div>
         <div className="flex items-center gap-6">
+          <button className="relative" onClick={() => window.location.href='/cart'}>
+            <ShoppingCart size={22} className="text-text" />
+          </button>
           <button className="flex items-center gap-2 text-sm font-semibold text-text hover:text-primary" onClick={() => window.location.href='/login'}>
             <User size={18} /> Login
           </button>
@@ -52,6 +56,7 @@ function App() {
         <Route path="/" element={<CustomerHome />} />
         <Route path="/login" element={<AuthPage type="login" />} />
         <Route path="/register" element={<AuthPage type="register" />} />
+        <Route path="/cart" element={<CartPage />} />
         <Route path="/pharmacy" element={session ? <PharmacyDashboard /> : <Navigate to="/login" />} />
       </Routes>
     </BrowserRouter>
