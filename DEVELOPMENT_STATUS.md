@@ -8,21 +8,22 @@
 - **Phase 4:** Professional UI/UX Redesign (Homepage, Navbar, Hero, Medicine List).
 - **Phase 4 (Completed):** Pharmacy Dashboard (Dashboard UI, Summary stats, Functional Order Management, DB schema).
 - **Phase 5:** Authentication & Security (Supabase Auth, Login/Register UI, Protected Routes).
+- **Phase 6:** Cart & Checkout (Context-based Cart, Add/Remove items, Checkout workflow).
 
 ## Current Phase
-- **Phase 6:** Cart and Checkout Logic.
+- **Phase 7:** Prescription Verification & Order Tracking.
 
 ## Pending Tasks
-- Complete search, cart, and checkout logic.
-- Implement prescription verification flow.
-- Inventory management module.
+- Prescription verification workflow.
+- Order tracking timeline.
+- Real inventory management module.
 
 ## Known Bugs
-- None (Pharmacy Dashboard tested).
+- None (Cart/Checkout workflow verified).
 
 ## Integration Limitations
 - Requires manual configuration of Supabase project.
 
 ## Next Actions
-- Set up Supabase Authentication flow.
-- Implement protected dashboard routes.
+- Develop Prescription upload/verification UI.
+- Implement order tracking timeline.

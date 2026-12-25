@@ -3,7 +3,9 @@ import { PharmacyDashboard } from './components/pharmacy/Dashboard';
 import { MedicineList } from './components/MedicineList';
 import { AuthPage } from './components/auth/AuthPage';
 import { CartPage } from './components/cart/Cart';
-import { Search, ShoppingCart, User, MapPin, ChevronDown } from 'lucide-react';
+import { Checkout } from './components/checkout/Checkout';
+import { CartProvider } from './context/CartContext';
+import { Search, ShoppingCart, User, MapPin } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
 
@@ -51,15 +53,18 @@ function App() {
   }, []);
 
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<CustomerHome />} />
-        <Route path="/login" element={<AuthPage type="login" />} />
-        <Route path="/register" element={<AuthPage type="register" />} />
-        <Route path="/cart" element={<CartPage />} />
-        <Route path="/pharmacy" element={session ? <PharmacyDashboard /> : <Navigate to="/login" />} />
-      </Routes>
-    </BrowserRouter>
+    <CartProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<CustomerHome />} />
+          <Route path="/login" element={<AuthPage type="login" />} />
+          <Route path="/register" element={<AuthPage type="register" />} />
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/pharmacy" element={session ? <PharmacyDashboard /> : <Navigate to="/login" />} />
+        </Routes>
+      </BrowserRouter>
+    </CartProvider>
   );
 }
 

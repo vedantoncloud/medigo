@@ -1,6 +1,9 @@
 import { MOCK_MEDICINES } from '../lib/mockData';
+import { useCart } from '../context/CartContext';
 
 export const MedicineList = () => {
+  const { addToCart } = useCart();
+
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
       {MOCK_MEDICINES.map((med) => (
@@ -12,7 +15,9 @@ export const MedicineList = () => {
           <p className="text-[11px] text-gray-500 mb-2 uppercase">{med.brand} • {med.strength}</p>
           <div className="flex justify-between items-center mt-4">
             <span className="font-bold text-text">₹{med.price.toFixed(2)}</span>
-            <button className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-primary hover:text-white transition">
+            <button
+              onClick={() => addToCart(med)}
+              className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-primary hover:text-white transition">
               ADD
             </button>
           </div>
