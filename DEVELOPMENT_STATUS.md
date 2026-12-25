@@ -2,7 +2,8 @@
 
 ## Completed Phases
 - **Phase 1:** Project foundation.
-- **Phase 2:** UI System foundation (Tailwind CSS, brand colours, UI component library started).
+- **Phase 2:** UI System foundation (Tailwind CSS v4, brand colours, UI component library).
+- **Phase 2.5:** Deployment build fix (Resolved Tailwind/PostCSS integration issues).
 
 ## Current Phase
 - **Phase 3:** Database and authentication.
