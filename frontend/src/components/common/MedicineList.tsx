@@ -1,5 +1,5 @@
-import { MOCK_MEDICINES } from '../lib/mockData';
-import { useCart } from '../context/CartContext';
+import { MOCK_MEDICINES } from '../../lib/mockData';
+import { useCart } from '../../context/CartContext';
 
 export const MedicineList = () => {
   const { addToCart } = useCart();

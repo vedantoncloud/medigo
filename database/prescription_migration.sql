@@ -1,19 +1,24 @@
--- Prescription table updates
-alter table prescriptions add column if not exists reviewer_id uuid references profiles(id);
-alter table prescriptions add column if not exists reviewed_at timestamp with time zone;
+-- Prescription Policies
+-- folder: {order_id}/{file_name}
 
--- Policy refinements
-drop policy if exists "Customers can upload prescriptions" on prescriptions;
-create policy "Customers can upload prescriptions" on prescriptions for insert with check (
-  exists (select 1 from orders where id = order_id and customer_id = auth.uid())
+-- SELECT: Customers own order OR Pharmacy assigned to order
+DROP POLICY IF EXISTS "Customers can view their prescriptions" ON prescriptions;
+CREATE POLICY "Customers can view their prescriptions" ON prescriptions FOR SELECT USING (
+  EXISTS (SELECT 1 FROM public.orders WHERE id = order_id AND customer_id = auth.uid())
 );
 
-drop policy if exists "Customers can view their prescriptions" on prescriptions;
-create policy "Customers can view their prescriptions" on prescriptions for select using (
-  exists (select 1 from orders where id = order_id and customer_id = auth.uid())
+CREATE POLICY "Pharmacies can view assigned prescriptions" ON prescriptions FOR SELECT USING (
+  EXISTS (SELECT 1 FROM public.orders WHERE id = order_id AND pharmacy_id = auth.uid())
 );
 
--- Pharmacy can update prescription (verify/reject)
-create policy "Pharmacies can update assigned prescriptions" on prescriptions for update using (
-  exists (select 1 from orders where id = order_id and pharmacy_id = auth.uid())
+-- INSERT: Only Customer owning order AND order status requires prescription
+DROP POLICY IF EXISTS "Customers can upload prescriptions" ON prescriptions;
+CREATE POLICY "Customers can upload prescriptions" ON prescriptions FOR INSERT WITH CHECK (
+  EXISTS (SELECT 1 FROM public.orders WHERE id = order_id AND customer_id = auth.uid() AND status = 'prescription_required')
+);
+
+-- UPDATE (Pharmacy Review): Only Pharmacy assigned to order
+DROP POLICY IF EXISTS "Pharmacies can update assigned prescriptions" ON prescriptions;
+CREATE POLICY "Pharmacies can update assigned prescriptions" ON prescriptions FOR UPDATE USING (
+  EXISTS (SELECT 1 FROM public.orders WHERE id = order_id AND pharmacy_id = auth.uid())
 );
