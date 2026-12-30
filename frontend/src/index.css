@@ -1,7 +1,6 @@
 @import "tailwindcss";
-
 @layer base {
-  body {
-    @apply antialiased text-gray-800 bg-gray-50;
-  }
+  :root { color-scheme: light; }
+  body { margin: 0; min-width: 320px; }
+  button, input { font: inherit; }
 }

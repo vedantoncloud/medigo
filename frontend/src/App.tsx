@@ -1,67 +1,191 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { PharmacyDashboard } from './components/pharmacy/Dashboard';
-import { AdminDashboard } from './components/admin/AdminDashboard';
-import { MedicineList } from './components/common/MedicineList';
-import { AuthPage } from './components/auth/AuthPage';
-import { CartPage } from './components/cart/Cart';
-import { Checkout } from './components/checkout/Checkout';
-import { CartProvider } from './context/CartContext';
-import { Search, ShoppingCart, User, MapPin, Package, ShieldCheck, Clock, Truck } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { supabase } from './lib/supabase';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import {
+  Activity, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Clock3,
+  Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
+  ShieldCheck, ShoppingBag, Sparkles, Stethoscope, Trash2, Truck, UserRound, X
+} from 'lucide-react';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
+import './App.css';
 
-// Redesigned Customer Homepage Component
-const CustomerHome = () => (
-  <div className="min-h-screen bg-gray-50">
-    <nav className="sticky top-0 bg-white shadow-sm z-50">
-      <div className="container mx-auto px-6 py-4 flex items-center justify-between">
-        <span className="text-2xl font-bold text-primary tracking-tight">MediGo</span>
-        <div className="hidden md:flex flex-1 max-w-lg mx-8">
-            <div className="relative w-full">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
-                <input type="text" placeholder="Search medicines..." className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 bg-gray-50" />
-            </div>
-        </div>
-        <div className="flex items-center gap-6">
-          <button className="relative" onClick={() => window.location.href='/cart'}><ShoppingCart size={22} /></button>
-          <button className="flex items-center gap-2 text-sm font-semibold text-text" onClick={() => window.location.href='/login'}><User size={18} /> Login</button>
-        </div>
-      </div>
-    </nav>
-    <section className="bg-primary/5 py-16 px-6 text-center">
-      <h1 className="text-5xl font-extrabold text-slate-900 mb-6">Medicines, Delivered Fast.</h1>
-      <button className="bg-primary text-white px-8 py-3 rounded-xl font-bold shadow-lg shadow-primary/20">Order Medicines</button>
-    </section>
-    <main className="container mx-auto py-12 px-6">
-      <MedicineList />
-    </main>
-  </div>
-);
+type Product = {
+  id: string;
+  name: string;
+  brand: string;
+  strength: string;
+  category: string;
+  prescription: boolean;
+  description: string;
+  price: number | null;
+  art: string;
+  tag?: string;
+};
+type CartLine = Product & { quantity: number };
 
-function App() {
-  const [session, setSession] = useState(null);
+const PRODUCTS: Product[] = [
+  { id: 'crocin-advance', name: 'Crocin Advance', brand: 'GSK', strength: '500 mg · Tablet', category: 'Fever & pain', prescription: false, description: 'Branded medicine listing. Confirm suitability and availability with a registered pharmacist.', price: null, art: 'art-coral', tag: 'Popular' },
+  { id: 'amoxil-250', name: 'Amoxil', brand: 'GSK', strength: '250 mg · Capsule', category: 'Prescription', prescription: true, description: 'Prescription-only antibiotic. Dispensing requires a valid prescription and pharmacist verification.', price: null, art: 'art-blue', tag: 'Prescription' },
+  { id: 'evion-400', name: 'Evion', brand: 'Merck', strength: '400 mg · Capsule', category: 'Wellness', prescription: false, description: 'Product information and stock must be confirmed by the dispensing pharmacy.', price: null, art: 'art-lilac' },
+  { id: 'ors', name: 'ORS Powder', brand: 'WHO formula', strength: '21.8 g · Sachet', category: 'Everyday care', prescription: false, description: 'Oral rehydration salts. Follow the pack instructions and pharmacist guidance.', price: null, art: 'art-mint', tag: 'Everyday' },
+  { id: 'vitamin-c', name: 'Vitamin C', brand: 'Health essentials', strength: 'Pack details to confirm', category: 'Wellness', prescription: false, description: 'Catalogue entry shown for demonstration; exact brand and pack require confirmation.', price: null, art: 'art-yellow' },
+  { id: 'first-aid', name: 'First-aid essentials', brand: 'Care supplies', strength: 'Multiple pack sizes', category: 'Everyday care', prescription: false, description: 'Basic healthcare supplies. Final product selection is confirmed by the pharmacy.', price: null, art: 'art-sage' },
+];
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => setSession(session));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_, session) => setSession(session));
-    return () => subscription.unsubscribe();
-  }, []);
+const categories = ['All items', 'Fever & pain', 'Wellness', 'Everyday care', 'Prescription'];
 
-  return (
-    <CartProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<CustomerHome />} />
-          <Route path="/login" element={<AuthPage type="login" />} />
-          <Route path="/register" element={<AuthPage type="register" />} />
-          <Route path="/cart" element={<CartPage />} />
-          <Route path="/checkout" element={<Checkout />} />
-          <Route path="/pharmacy" element={<PharmacyDashboard />} />
-          <Route path="/admin" element={<AdminDashboard />} />
-        </Routes>
-      </BrowserRouter>
-    </CartProvider>
-  );
+function readCart(): CartLine[] {
+  try {
+    const raw = localStorage.getItem('medigo-cart-v2');
+    return raw ? JSON.parse(raw) as CartLine[] : [];
+  } catch { return []; }
 }
 
-export default App;
+function Brand() {
+  return <Link to="/" className="brand" aria-label="MediGo home"><span className="brand-mark"><Plus size={19} strokeWidth={3} /></span><span>Medi<span>Go</span><small>CARE, CLOSER.</small></span></Link>;
+}
+
+function Header({ count, query, setQuery, signedIn }: { count: number; query: string; setQuery: (value: string) => void; signedIn: boolean }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
+  return <header className="site-header">
+    <div className="header-top"><div className="header-inner">
+      <Brand />
+      <div className="location-pill"><MapPin size={15} /><span>Delivering in</span><strong>Pune & nearby</strong><ChevronDown size={14} /></div>
+      <form className="header-search" onSubmit={e => { e.preventDefault(); navigate('/catalog'); }}>
+        <Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search medicines, brands and health essentials" aria-label="Search catalogue" /><kbd>⌘ K</kbd>
+      </form>
+      <div className="header-actions">
+        <Link className="account-link" to={signedIn ? '/account' : '/login'}><UserRound size={19} /><span>{signedIn ? 'Account' : 'Sign in'}</span></Link>
+        <Link className="cart-link" to="/cart" aria-label="Shopping cart"><ShoppingBag size={20} /><span>Cart</span>{count > 0 && <b>{count}</b>}</Link>
+      </div>
+      <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X /> : <Menu />}</button>
+    </div></div>
+    <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`}><div className="nav-inner">
+      <NavLink to="/catalog">Medicines</NavLink><a href="/catalog#wellness">Wellness</a><a href="/catalog#everyday">Personal care</a><a href="/catalog#prescription">Prescription medicines</a><a href="#how-it-works">How MediGo works</a>
+      <span className="nav-spacer" /><span className="nav-promise"><ShieldCheck size={15} /> Pharmacy-led fulfilment</span>
+    </div></nav>
+  </header>;
+}
+
+function ProductArt({ product }: { product: Product }) {
+  return <div className={`product-art ${product.art}`} aria-label="Illustrative product artwork">
+    <div className="art-shadow" /><div className="art-pack"><span className="art-brand">{product.brand}</span><span className="art-name">{product.name}</span><span className="art-strength">{product.strength.split(' · ')[0]}</span><span className="art-line" /></div>
+    <span className="art-caption">ILLUSTRATIVE</span>
+  </div>;
+}
+
+function ProductCard({ product, onAdd }: { product: Product; onAdd: (product: Product) => void }) {
+  const [saved, setSaved] = useState(false);
+  return <article className="product-card">
+    <div className="product-card-top">{product.tag && <span className={`product-tag ${product.prescription ? 'tag-rx' : ''}`}>{product.tag}</span>}<button className={`wish-button ${saved ? 'saved' : ''}`} onClick={() => setSaved(value => !value)} aria-label={saved ? 'Remove from saved items' : 'Save item'} aria-pressed={saved}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button></div>
+    <Link to={`/product/${product.id}`} className="product-art-link"><ProductArt product={product} /></Link>
+    <div className="product-info"><span className="product-brand">{product.brand}</span><Link to={`/product/${product.id}`} className="product-name">{product.name}</Link><span className="product-strength">{product.strength}</span>
+      <div className="product-bottom"><div><strong className="price-pending">Price on request</strong><small>Confirmed by pharmacy</small></div><button className="add-button" onClick={() => onAdd(product)} aria-label={`Add ${product.name} to cart`}><Plus size={18} /></button></div>
+      {product.prescription && <div className="rx-note"><ShieldCheck size={13} /> Prescription required</div>}
+    </div>
+  </article>;
+}
+
+function SectionHeading({ eyebrow, title, copy, link }: { eyebrow: string; title: string; copy?: string; link?: string }) {
+  return <div className="section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{copy && <p>{copy}</p>}</div>{link && <Link to="/catalog" className="text-link">{link}<ArrowRight size={16} /></Link>}</div>;
+}
+
+function Home({ onAdd, query, setQuery }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void }) {
+  const featured = PRODUCTS.slice(0, 4);
+  return <main>
+    <section className="hero-section"><div className="hero-grid">
+      <div className="hero-copy"><div className="hero-kicker"><span className="pulse-dot" /> YOUR NEIGHBOURHOOD HEALTH PARTNER</div>
+        <h1>Good health,<br /><em>closer to home.</em></h1>
+        <p>Find everyday health essentials and connect with nearby pharmacies. A simpler way to manage your medicine needs.</p>
+        <form className="hero-search" onSubmit={e => { e.preventDefault(); window.location.href = '/catalog'; }}><Search size={20} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by medicine or brand" /><button type="submit">Search <ArrowRight size={16} /></button></form>
+        <div className="hero-proof"><span><ShieldCheck size={16} /> Pharmacy-led care</span><span><PackageCheck size={16} /> Clear order updates</span></div>
+      </div>
+      <div className="hero-visual"><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><div className="hero-sun" /><div className="hero-card hero-card-main"><div className="hero-card-icon"><Pill size={28} /></div><span>YOUR CARE, SIMPLIFIED</span><strong>Everyday essentials<br />in one place.</strong><div className="hero-card-pills"><i /><i /><i /><i /></div></div><div className="floating-card floating-top"><span className="floating-icon"><BadgeCheck size={17} /></span><div><strong>Trusted pharmacies</strong><small>Verification-led network</small></div></div><div className="floating-card floating-bottom"><span className="floating-icon lime"><Truck size={18} /></span><div><strong>Local fulfilment</strong><small>Availability confirmed first</small></div></div><div className="hero-leaf leaf-one" /><div className="hero-leaf leaf-two" /></div>
+    </div></section>
+    <section className="benefit-strip"><div><ShieldCheck /><span><strong>Pharmacy-led</strong><small>Responsible medicine fulfilment</small></span></div><div><Clock3 /><span><strong>Clear updates</strong><small>Know what happens next</small></span></div><div><MapPin /><span><strong>Local network</strong><small>Nearby pharmacy discovery</small></span></div><div><Heart /><span><strong>Care-first</strong><small>Designed around your needs</small></span></div></section>
+    <section className="content-section"><SectionHeading eyebrow="EXPLORE THE CATALOGUE" title="Everyday care, made simpler." copy="Browse a curated demo catalogue. Final price and availability are confirmed by the dispensing pharmacy." link="View all products" />
+      <div className="category-row">{categories.slice(1).map((c,i)=><Link key={c} to="/catalog" className="category-chip"><span className={`category-icon ci-${i}`}>{i===0?<Activity size={18}/>:i===1?<Sparkles size={18}/>:i===2?<Heart size={18}/>:<ShieldCheck size={18}/>}</span>{c}<ChevronRight size={15}/></Link>)}</div>
+      <div className="product-grid">{featured.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd}/>)}</div>
+    </section>
+    <section className="how-section" id="how-it-works"><div className="how-intro"><span className="eyebrow">HOW MEDIGO WORKS</span><h2>From search to support,<br /><em>without the guesswork.</em></h2><p>We help you discover local pharmacy options and keep each step clear. No unverified stock promises.</p></div><div className="how-steps"><div><b>01</b><span className="step-icon"><Search /></span><h3>Find what you need</h3><p>Search the catalogue and review product details.</p></div><div><b>02</b><span className="step-icon"><StoreIcon /></span><h3>Confirm with a pharmacy</h3><p>Price, stock and prescription requirements are checked.</p></div><div><b>03</b><span className="step-icon"><PackageCheck /></span><h3>Follow your order</h3><p>Receive clear updates after an order is accepted.</p></div></div></section>
+    <section className="care-banner"><div><span className="eyebrow">A BETTER WAY TO STAY ON TOP OF CARE</span><h2>Small steps. Better care.</h2><p>Explore the catalogue and connect with a pharmacy when you are ready.</p><Link to="/catalog" className="button-primary">Explore catalogue <ArrowRight size={17}/></Link></div><div className="care-illustration"><div className="care-circle"><Heart size={46}/></div><span className="care-spark spark-a">✳</span><span className="care-spark spark-b">✦</span></div></section>
+  </main>;
+}
+
+function StoreIcon() { return <Pill />; }
+
+function Catalog({ onAdd, query }: { onAdd: (p: Product) => void; query: string }) {
+  const [category, setCategory] = useState('All items');
+  const [rxOnly, setRxOnly] = useState(false);
+  const filtered = useMemo(() => PRODUCTS.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (p.name + p.brand + p.category + p.strength).toLowerCase().includes(query.toLowerCase())), [category, rxOnly, query]);
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Browse products. Pharmacy confirms the final price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>demo listings</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> listings</span><span className="demo-label"><span/> Demo catalogue · not live stock</span></div>{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);}}>Clear filters</button></div>}</div></div></main>;
+}
+
+function ProductDetails({ onAdd }: { onAdd: (p: Product) => void }) {
+  const { id } = useParams();
+  const product = PRODUCTS.find(p=>p.id===id);
+  if (!product) return <main className="page-wrap empty-state"><h2>Product not found</h2><Link to="/catalog">Back to catalogue</Link></main>;
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/catalog">Catalogue</Link><ChevronRight size={14}/><span>{product.name}</span></div><div className="detail-layout"><div className="detail-art"><ProductArt product={product}/></div><div className="detail-copy"><span className="eyebrow">{product.category.toUpperCase()}</span><h1>{product.name}</h1><p className="detail-brand">{product.brand} · {product.strength}</p><div className="detail-price">Price confirmed by pharmacy<small>Final price and stock are not live-verified in this demo catalogue.</small></div>{product.prescription&&<div className="prescription-alert"><ShieldCheck/><span><strong>Prescription required</strong><small>A valid prescription must be reviewed by a registered pharmacist before dispensing.</small></span></div>}<p className="detail-description">{product.description}</p><button className="button-primary" onClick={()=>onAdd(product)}>Add to cart <Plus size={18}/></button><div className="detail-assurance"><ShieldCheck size={17}/> No medicine is dispensed without pharmacy confirmation.</div></div></div></main>;
+}
+
+function CartPage({ cart, setCart }: { cart: CartLine[]; setCart: (items: CartLine[])=>void }) {
+  const navigate = useNavigate();
+  const total = cart.reduce((n,item)=>n+item.quantity,0);
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Your cart</span></div><div className="cart-head"><div><span className="eyebrow">YOUR SELECTION</span><h1>Your care basket.</h1><p>{total} {total===1?'item':'items'} saved for review</p></div></div>{cart.length===0?<div className="empty-state"><ShoppingBag size={34}/><h2>Your basket is waiting.</h2><p>Explore the catalogue and add the items you need.</p><Link to="/catalog" className="button-primary">Browse catalogue <ArrowRight size={17}/></Link></div>:<div className="cart-layout"><div className="cart-items">{cart.map(item=><article className="cart-item" key={item.id}><ProductArt product={item}/><div className="cart-item-copy"><span>{item.brand}</span><strong>{item.name}</strong><small>{item.strength}</small>{item.prescription&&<em>Prescription required</em>}</div><div className="quantity-control"><button onClick={()=>setCart(cart.map(x=>x.id===item.id?{...x,quantity:Math.max(1,x.quantity-1)}:x))}><Minus size={14}/></button><b>{item.quantity}</b><button onClick={()=>setCart(cart.map(x=>x.id===item.id?{...x,quantity:x.quantity+1}:x))}><Plus size={14}/></button></div><button className="remove-button" onClick={()=>setCart(cart.filter(x=>x.id!==item.id))} aria-label="Remove item"><Trash2 size={17}/></button></article>)}</div><aside className="cart-summary"><h3>Order summary</h3><div className="summary-row"><span>Items</span><strong>{total}</strong></div><div className="summary-row"><span>Product prices</span><strong>To be confirmed</strong></div><div className="summary-row"><span>Delivery</span><strong>To be confirmed</strong></div><div className="summary-total"><span>Estimated total</span><strong>Confirmed by pharmacy</strong></div><p>We do not display unverified medicine prices or delivery charges.</p><button className="button-primary full-width" onClick={()=>navigate('/checkout')}>Continue <ArrowRight size={17}/></button><Link to="/catalog" className="continue-link">Continue shopping</Link></aside></div>}</main>;
+}
+
+function Checkout() {
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/cart">Cart</Link><ChevronRight size={14}/><span>Checkout</span></div><div className="checkout-panel"><div className="checkout-icon"><ShieldCheck size={30}/></div><span className="eyebrow">SAFE CHECKOUT</span><h1>One more step to care.</h1><p>Online order placement is not enabled yet. The live Supabase database currently has no MediGo tables or migrations, so we will not pretend an order has been placed.</p><div className="setup-callout"><strong>What needs to be connected first</strong><ul><li>Verified pharmacy and live inventory records</li><li>Database order engine and access policies</li><li>Private prescription storage, where required</li></ul></div><Link to="/catalog" className="button-primary">Back to catalogue <ArrowRight size={17}/></Link></div></main>;
+}
+
+function AuthPage({ mode }: { mode: 'login'|'register' }) {
+  const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [busy,setBusy]=useState(false); const [message,setMessage]=useState('');
+  const navigate=useNavigate();
+  const submit=async(e:FormEvent)=>{e.preventDefault();if(!isSupabaseConfigured){setMessage('Account access is not connected yet. Supabase environment variables and the database setup are required.');return;}setBusy(true);setMessage('');try{const result=mode==='login'?await supabase.auth.signInWithPassword({email,password}):await supabase.auth.signUp({email,password,options:{data:{role:'customer'}}});if(result.error)throw result.error;setMessage(mode==='login'?'Signed in successfully.':'Check your email to confirm your account.');if(mode==='login')navigate('/account');}catch(err){setMessage(err instanceof Error?err.message:'Authentication failed.');}finally{setBusy(false);}};
+  return <main className="auth-wrap"><div className="auth-aside"><Brand/><span className="eyebrow">WELCOME TO MEDIGO</span><h1>Care that feels<br/><em>closer.</em></h1><p>Your neighbourhood pharmacy network, thoughtfully brought together.</p><div className="auth-aside-note"><ShieldCheck/> Your information stays protected by secure account access.</div></div><form className="auth-card" onSubmit={submit}><span className="eyebrow">{mode==='login'?'WELCOME BACK':'GET STARTED'}</span><h2>{mode==='login'?'Sign in to MediGo':'Create your account'}</h2><p>{mode==='login'?'Access your saved details and order updates.':'Create a customer account to get started.'}</p><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label><button className="button-primary full-width" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'} <ArrowRight size={17}/></button>{message&&<div className="form-message">{message}</div>}<div className="auth-switch">{mode==='login'?'New to MediGo?':'Already have an account?'} <Link to={mode==='login'?'/register':'/login'}>{mode==='login'?'Create account':'Sign in'}</Link></div><small className="auth-footnote">Pharmacy and administrator access is provisioned separately; it cannot be self-selected during registration.</small></form></main>;
+}
+
+function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }) {
+  const [role,setRole]=useState<string|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState('');
+  useEffect(()=>{let active=true;const check=async()=>{if(!session){setLoading(false);return;}if(!isSupabaseConfigured){setLoading(false);return;}const {data,error}=await supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle();if(!active)return;if(error)setError('The MediGo profile schema is not available yet.');else setRole(data?.role??null);setLoading(false);};void check();return()=>{active=false;};},[session]);
+  if(loading)return <main className="page-wrap"><div className="empty-state">Checking secure workspace access…</div></main>;
+  if(!session)return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Sign in required</h2><p>Workspace access requires an authenticated account.</p><Link to="/login" className="button-primary">Sign in</Link></div></main>;
+  if(error||!role)return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Workspace setup pending</h2><p>{error||'Your account does not have an assigned workspace role.'}</p></div></main>;
+  if(role!==kind&&role!=='admin')return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Access restricted</h2><p>This account is not authorized to access the {kind} workspace.</p></div></main>;
+  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">MEDIGO OPERATIONS</span><h1>{kind==='pharmacy'?'Pharmacy workspace':'Platform administration'}</h1><p>Secure workspace · {session.user.email}</p></div><span className="live-pill"><i/> Authenticated</span></div><div className="workspace-pending"><Activity size={26}/><h2>Live operations are being connected.</h2><p>This workspace will show verified orders, inventory and audit events after the reviewed database migrations and pharmacy onboarding are complete. No demo metrics are presented as real business data.</p></div></main>;
+}
+
+function Account({ session }: { session: any }) {
+  const navigate=useNavigate();
+  if(!session)return <main className="page-wrap empty-state"><UserRound/><h2>Sign in to view your account</h2><Link to="/login" className="button-primary">Sign in</Link></main>;
+  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">YOUR MEDIGO ACCOUNT</span><h1>Welcome back.</h1><p>{session.user.email}</p></div><button className="button-secondary" onClick={async()=>{await supabase.auth.signOut();navigate('/');}}>Sign out</button></div><div className="workspace-pending"><PackageCheck/><h2>Your order history will appear here.</h2><p>Order history becomes available after the production database is configured.</p></div></main>;
+}
+
+function Footer() {
+  return <footer className="site-footer"><div className="footer-main"><div><Brand/><p>Thoughtful access to local pharmacy care. Built around clarity, trust and responsible fulfilment.</p></div><div><strong>Explore</strong><Link to="/catalog">Medicine catalogue</Link><Link to="/catalog">Wellness</Link><Link to="/catalog">Everyday care</Link></div><div><strong>For partners</strong><Link to="/pharmacy">Pharmacy workspace</Link><Link to="/admin">Administration</Link></div><div><strong>Need help?</strong><a href="mailto:hello@medigo.example">Contact support</a><span>Mon–Sat · 9 AM–6 PM</span></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} MediGo. All rights reserved.</span><span>Demo catalogue · Availability and prices require pharmacy confirmation.</span></div></footer>;
+}
+
+function AppFrame() {
+  const [cart,setCart]=useState<CartLine[]>(readCart); const [query,setQuery]=useState(''); const [session,setSession]=useState<any>(null); const [authReady,setAuthReady]=useState(false);
+  useEffect(()=>{localStorage.setItem('medigo-cart-v2',JSON.stringify(cart));},[cart]);
+  useEffect(()=>{if(!isSupabaseConfigured){setAuthReady(true);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setAuthReady(true);});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
+  const addToCart=(product:Product)=>setCart(prev=>{const found=prev.find(x=>x.id===product.id);return found?prev.map(x=>x.id===product.id?{...x,quantity:x.quantity+1}:x):[...prev,{...product,quantity:1}];});
+  const count=cart.reduce((n,x)=>n+x.quantity,0);
+  return <div className="app-shell"><Header count={count} query={query} setQuery={setQuery} signedIn={Boolean(session)}/>{!isSupabaseConfigured&&<div className="environment-banner"><span/> Preview mode — live pharmacy inventory, pricing and ordering are not connected yet.</div>}<Routes>
+    <Route path="/" element={<Home onAdd={addToCart} query={query} setQuery={setQuery}/>}/>
+    <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query}/>}/>
+    <Route path="/product/:id" element={<ProductDetails onAdd={addToCart}/>}/>
+    <Route path="/cart" element={<CartPage cart={cart} setCart={setCart}/>}/>
+    <Route path="/checkout" element={<Checkout/>}/>
+    <Route path="/login" element={<AuthPage mode="login"/>}/>
+    <Route path="/register" element={<AuthPage mode="register"/>}/>
+    <Route path="/account" element={authReady?<Account session={session}/>:<main className="page-wrap">Loading account…</main>}/>
+    <Route path="/pharmacy" element={<Workspace kind="pharmacy" session={session}/>}/>
+    <Route path="/admin" element={<Workspace kind="admin" session={session}/>}/>
+    <Route path="*" element={<main className="page-wrap empty-state"><h2>Page not found</h2><Link to="/">Return home</Link></main>}/>
+  </Routes><Footer/></div>;
+}
+
+export default function App() {
+  return <BrowserRouter><AppFrame/></BrowserRouter>;
+}

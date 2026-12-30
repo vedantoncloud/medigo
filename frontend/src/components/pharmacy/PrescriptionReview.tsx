@@ -1,36 +1,48 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { supabase } from '../../lib/supabase';
 
-export const PrescriptionReview = ({ orderId, prescriptionId }: { orderId: string, prescriptionId: string }) => {
+export const PrescriptionReview = ({ orderId, prescriptionId }: { orderId: string; prescriptionId: string }) => {
   const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
 
-  const handleDecision = async (status: 'verified' | 'rejected') => {
-    const { error } = await supabase
-      .from('prescriptions')
-      .update({
-        status,
-        rejection_reason: status === 'rejected' ? reason : null,
-        reviewer_id: (await supabase.auth.getUser()).data.user?.id,
-        reviewed_at: new Date().toISOString()
-      })
-      .eq('id', prescriptionId);
-
-    if (error) alert(error.message);
-    else alert(`Prescription ${status}`);
+  const handleDecision = async (decision: 'verified' | 'rejected') => {
+    if (decision === 'rejected' && !reason.trim()) {
+      setMessage('A rejection reason is required.');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      const { error } = await supabase.rpc('review_prescription', {
+        p_prescription_id: prescriptionId,
+        p_decision: decision,
+        p_rejection_reason: decision === 'rejected' ? reason.trim() : null,
+      });
+      if (error) throw error;
+      setMessage(decision === 'verified' ? 'Prescription verified.' : 'Prescription rejected with reason.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Review could not be saved.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="p-6 bg-white rounded-xl border">
-      <h3 className="font-bold text-lg mb-4">Review Prescription</h3>
+    <section className="p-5 bg-white rounded-2xl border border-gray-200">
+      <h3 className="font-bold text-lg mb-2">Prescription review</h3>
+      <p className="text-sm text-gray-500 mb-4">Order {orderId}. Review the prescription in the secure pharmacy workspace before making a decision.</p>
       <textarea
-        className="w-full p-2 border rounded-lg mb-4"
-        placeholder="Reason (required for rejection)"
-        onChange={(e) => setReason(e.target.value)}
+        className="w-full p-3 border border-gray-200 rounded-xl mb-3"
+        placeholder="Reason (required when rejecting)"
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
       />
-      <div className="flex gap-4">
-        <button onClick={() => handleDecision('verified')} className="bg-green-600 text-white px-4 py-2 rounded-lg">Approve</button>
-        <button onClick={() => handleDecision('rejected')} className="bg-red-600 text-white px-4 py-2 rounded-lg">Reject</button>
+      <div className="flex flex-wrap gap-3">
+        <button disabled={busy} onClick={() => handleDecision('verified')} className="bg-primary text-white px-4 py-2 rounded-lg disabled:opacity-50">Verify</button>
+        <button disabled={busy} onClick={() => handleDecision('rejected')} className="bg-red-700 text-white px-4 py-2 rounded-lg disabled:opacity-50">Reject</button>
       </div>
-    </div>
+      {message && <p role="status" className="mt-3 text-sm text-gray-600">{message}</p>}
+    </section>
   );
 };
