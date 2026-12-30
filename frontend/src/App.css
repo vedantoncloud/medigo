@@ -238,3 +238,6 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .medicine-admin-row .button-secondary{font-size:9px;padding:8px 11px}
 @media(max-width:850px){.medicine-admin-form{grid-template-columns:1fr 1fr}.medicine-admin-form .medicine-admin-wide{grid-column:1/-1}}
 @media(max-width:600px){.medicine-admin-form{grid-template-columns:1fr}.medicine-admin-form .medicine-admin-wide{grid-column:auto}.medicine-admin-row{grid-template-columns:1fr auto}.medicine-admin-row .button-secondary{grid-column:2;grid-row:1}}
+
+.pharmacy-profile-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pharmacy-profile-actions .button-secondary{font-size:9px;padding:9px 12px}
