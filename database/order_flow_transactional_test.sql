@@ -50,12 +50,12 @@ begin
   v_otc_order := public.create_order(
     v_customer,v_pharmacy,
     jsonb_build_array(jsonb_build_object('medicine_id',v_otc_medicine,'quantity',2)),
-    '00000000-0000-4000-8000-000000000301'
+    '00000000-0000-4000-8000-000000000301',null
   );
   v_otc_retry := public.create_order(
     v_customer,v_pharmacy,
     jsonb_build_array(jsonb_build_object('medicine_id',v_otc_medicine,'quantity',2)),
-    '00000000-0000-4000-8000-000000000301'
+    '00000000-0000-4000-8000-000000000301',null
   );
   if v_otc_order is distinct from v_otc_retry then
     raise exception 'Idempotent retry did not return the original order';
@@ -72,17 +72,19 @@ begin
   if v_stock <> 10 then raise exception 'Rejected order did not release reserved stock'; end if;
 
   perform set_config('request.jwt.claim.sub',v_customer::text,true);
+  insert into storage.objects(bucket_id,name,owner_id,metadata)
+    values('prescriptions',v_customer::text||'/smoke-test.pdf',v_customer::text,
+      jsonb_build_object('mimetype','application/pdf','size',1234));
   v_rx_order := public.create_order(
     v_customer,v_pharmacy,
     jsonb_build_array(jsonb_build_object('medicine_id',v_rx_medicine,'quantity',1)),
-    '00000000-0000-4000-8000-000000000302'
+    '00000000-0000-4000-8000-000000000302',
+    v_customer::text||'/smoke-test.pdf'
   );
   if (select status from public.orders where id=v_rx_order) <> 'prescription_required' then
     raise exception 'Prescription-only medicine did not require prescription review';
   end if;
-  insert into public.prescriptions(order_id,file_path,status)
-    values(v_rx_order,v_customer::text||'/smoke-test.pdf','pending')
-    returning id into v_prescription;
+  select id into v_prescription from public.prescriptions where order_id=v_rx_order;
 
   perform set_config('request.jwt.claim.sub',v_pharmacy::text,true);
   perform public.review_prescription(v_prescription,'rejected','Transactional prescription rejection test');
