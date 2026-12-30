@@ -204,3 +204,20 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .application-review-actions .button-secondary{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .application-review-actions input{flex:1;min-width:160px;padding:9px 10px;border:1px solid #e4e9de;border-radius:9px;background:#fbfcf9;font-size:10px}
 @media(max-width:750px){.application-review-card{grid-template-columns:1fr}.application-review-actions{justify-content:flex-start}.application-review-actions input{min-width:100%}}
+
+.inventory-panel{max-width:none}
+.inventory-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:17px;border:1px solid #edf0e8;border-radius:14px;background:#fafbf8}
+.inventory-form label{display:flex;flex-direction:column;gap:6px;font-size:9px;font-weight:800;color:#68745e}
+.inventory-form input,.inventory-form select{width:100%;min-width:0;padding:10px;border:1px solid #e3e9dc;border-radius:9px;background:#fff;color:#35402f;font-size:10px}
+.inventory-form .inventory-source-field{grid-column:span 3}
+.inventory-form .button-primary{align-self:end;min-height:37px;padding:9px 12px;font-size:10px;white-space:nowrap}
+.inventory-list{display:flex;flex-direction:column;margin-top:15px}
+.inventory-row{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(90px,.7fr) minmax(90px,.6fr) minmax(170px,1fr);align-items:center;gap:13px;padding:14px 0;border-top:1px solid #edf0e8}
+.inventory-row>div:first-child{display:flex;flex-direction:column;gap:5px}
+.inventory-row strong{font-size:11px;color:#3d4b34}
+.inventory-row small{font-size:9px;color:#899382}
+.inventory-row>span{font-size:10px;color:#74816a}
+.inventory-verification{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.inventory-verification .button-secondary{font-size:9px;padding:8px 10px;white-space:nowrap}
+@media(max-width:900px){.inventory-form{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-form .inventory-source-field{grid-column:1/-1}.inventory-row{grid-template-columns:1fr 1fr}.inventory-verification{justify-content:flex-start}}
+@media(max-width:600px){.inventory-form{grid-template-columns:1fr}.inventory-form .inventory-source-field{grid-column:auto}.inventory-row{grid-template-columns:1fr}.inventory-verification{justify-content:space-between}}
