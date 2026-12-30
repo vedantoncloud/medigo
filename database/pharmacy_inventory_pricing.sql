@@ -36,7 +36,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $trigger$
 begin
   if tg_op = 'INSERT' then
     if new.price is null then
@@ -61,7 +61,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$trigger$;
 
 revoke all on function private.set_inventory_price_audit() from public, anon, authenticated;
 drop trigger if exists pharmacy_inventory_price_audit on public.pharmacy_inventory;
