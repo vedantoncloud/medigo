@@ -46,7 +46,7 @@ begin
   if exists (
     select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public'
-      and p.proname in ('create_order','review_prescription','update_order_status')
+      and p.proname in ('create_order','review_prescription','update_order_status','review_pharmacy_application','set_pharmacy_open_status')
       and p.prosecdef
   ) then raise exception 'A public RPC wrapper is unexpectedly SECURITY DEFINER'; end if;
 
@@ -73,7 +73,8 @@ begin
   then raise exception 'Pharmacy licence bucket must remain private'; end if;
 
   if has_function_privilege('anon','public.review_pharmacy_application(uuid,text,text)','EXECUTE')
-  then raise exception 'Anonymous pharmacy application review is granted'; end if;
+     or has_function_privilege('anon','public.set_pharmacy_open_status(boolean)','EXECUTE')
+  then raise exception 'Anonymous pharmacy administration function execution is granted'; end if;
 end $$;
 
 -- Authenticated non-owner smoke check: should return zero rows without policy recursion.
