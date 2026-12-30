@@ -231,6 +231,47 @@ function PharmacyApplicationForm({session}:{session:any}) {
   </main>;
 }
 
+function MedicineCatalogManager({items,onChange}:{items:any[];onChange:(items:any[])=>void}) {
+  const [name,setName]=useState('');
+  const [brand,setBrand]=useState('');
+  const [genericName,setGenericName]=useState('');
+  const [strength,setStrength]=useState('');
+  const [dosageForm,setDosageForm]=useState('');
+  const [packSize,setPackSize]=useState('');
+  const [category,setCategory]=useState('Everyday care');
+  const [description,setDescription]=useState('');
+  const [requiresPrescription,setRequiresPrescription]=useState(false);
+  const [imageUrl,setImageUrl]=useState('');
+  const [imageSourceUrl,setImageSourceUrl]=useState('');
+  const [productSourceUrl,setProductSourceUrl]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+  const save=async(event:FormEvent)=>{
+    event.preventDefault();
+    const validUrl=(value:string)=>/^https?:\/\/\S+$/i.test(value.trim());
+    if(!validUrl(productSourceUrl)|| (imageUrl.trim()&&(!validUrl(imageUrl)||!validUrl(imageSourceUrl)))){setError('Add a valid product source URL; image URLs also need a source reference.');return;}
+    setBusy(true);setError('');setMessage('');
+    const {data,error}=await supabase.from('medicines').insert({
+      name:name.trim(),brand:brand.trim()||null,generic_name:genericName.trim()||null,
+      strength:strength.trim()||null,dosage_form:dosageForm.trim()||null,pack_size:packSize.trim()||null,
+      category,description:description.trim(),requires_prescription:requiresPrescription,
+      image_url:imageUrl.trim()||null,image_source_url:imageSourceUrl.trim()||null,
+      product_source_url:productSourceUrl.trim(),price:null,mrp:null,price_source_url:null,
+      price_verified_at:null,is_active:true
+    }).select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,is_active').single();
+    if(error)setError(error.message);
+    else{onChange([...items,data].sort((a,b)=>a.name.localeCompare(b.name)));setName('');setBrand('');setGenericName('');setStrength('');setDosageForm('');setPackSize('');setDescription('');setRequiresPrescription(false);setImageUrl('');setImageSourceUrl('');setProductSourceUrl('');setMessage('Medicine added to the active catalogue. Pharmacy-specific pricing remains unset.');}
+    setBusy(false);
+  };
+  const toggleActive=async(item:any)=>{
+    setBusy(true);setError('');const {data,error}=await supabase.from('medicines').update({is_active:!item.is_active}).eq('id',item.id).select('id,is_active').single();
+    if(error)setError(error.message);else onChange(items.map(row=>row.id===item.id?{...row,is_active:data.is_active}:row));
+    setBusy(false);
+  };
+  return <section className="workspace-pending orders-panel medicine-manager"><div className="orders-panel-head"><div><span className="eyebrow">CATALOGUE GOVERNANCE</span><h2>Medicine catalogue</h2></div><span className="live-pill"><i/> Admin only</span></div><form className="medicine-admin-form" onSubmit={save}><label>Product name<input required maxLength={160} value={name} onChange={e=>setName(e.target.value)} placeholder="Medicine / product name"/></label><label>Brand<input value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Brand"/></label><label>Generic name<input value={genericName} onChange={e=>setGenericName(e.target.value)} placeholder="Generic name"/></label><label>Strength<input value={strength} onChange={e=>setStrength(e.target.value)} placeholder="e.g. 500 mg"/></label><label>Dosage form<input value={dosageForm} onChange={e=>setDosageForm(e.target.value)} placeholder="Tablet, capsule…"/></label><label>Pack size<input value={packSize} onChange={e=>setPackSize(e.target.value)} placeholder="e.g. 10 tablets"/></label><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.filter(item=>item!=='All items').map(item=><option key={item}>{item}</option>)}</select></label><label className="medicine-admin-wide">Product description<textarea required rows={2} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Verified product facts only; no treatment claims."/></label><label className="medicine-admin-wide">Product source URL<input required type="url" value={productSourceUrl} onChange={e=>setProductSourceUrl(e.target.value)} placeholder="https://manufacturer-or-authorized-listing.in"/></label><label>Image URL (optional)<input type="url" value={imageUrl} onChange={e=>setImageUrl(e.target.value)} placeholder="https://…"/></label><label>Image source URL<input type="url" value={imageSourceUrl} onChange={e=>setImageSourceUrl(e.target.value)} placeholder="https://…"/></label><label className="medicine-rx-check"><input type="checkbox" checked={requiresPrescription} onChange={e=>setRequiresPrescription(e.target.checked)}/> Prescription required</label><button className="button-primary" disabled={busy} type="submit">{busy?'Saving…':'Add verified catalogue record'}</button></form>{error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}<div className="medicine-admin-list">{items.length===0?<p>No medicine records yet. Add verified product facts before pharmacy inventory can be listed.</p>:items.map(item=><article className="medicine-admin-row" key={item.id}><div><strong>{item.name}</strong><small>{item.brand||'Unbranded'} · {item.strength||'Strength not listed'} · {item.category}</small></div><span className={item.is_active?'verification-state verified':'verification-state pending'}>{item.is_active?'Active':'Inactive'}</span><button className="button-secondary" disabled={busy} onClick={()=>void toggleActive(item)}>{item.is_active?'Deactivate':'Activate'}</button></article>)}</div><p className="admin-review-note">Catalogue records contain product facts only. Do not add unverified prices, medical claims or images without usage rights. Pharmacy-specific prices are entered by each verified pharmacy.</p></section>;
+}
+
 function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }) {
   const [role,setRole]=useState<string|null>(null);
   const [loading,setLoading]=useState(true);
