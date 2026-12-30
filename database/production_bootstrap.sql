@@ -416,7 +416,7 @@ declare
   v_order_id uuid;
   v_pharmacy_id uuid;
 begin
-  if auth.uid() is null or p_decision not in ('verified','rejected') then
+  if auth.uid() is null or p_decision is null or p_decision not in ('verified','rejected') then
     raise exception 'Invalid prescription review request';
   end if;
 
@@ -428,8 +428,11 @@ begin
     for update of p, o;
 
   if not found then raise exception 'Prescription not found'; end if;
-  if v_pharmacy_id <> auth.uid() and public.current_user_role() <> 'admin' then
+  if v_pharmacy_id is distinct from auth.uid() and coalesce(public.current_user_role(),'') <> 'admin' then
     raise exception 'Not authorized to review this prescription';
+  end if;
+  if (select status from public.orders where id = v_order_id) <> 'prescription_required' then
+    raise exception 'Order is not awaiting prescription review';
   end if;
   if p_decision = 'rejected' and coalesce(trim(p_rejection_reason),'') = '' then
     raise exception 'A rejection reason is required';
@@ -474,7 +477,7 @@ begin
   select * into v_order from public.orders where id = p_order_id for update;
   if not found then raise exception 'Order not found'; end if;
 
-  if v_order.pharmacy_id <> auth.uid() and public.current_user_role() <> 'admin' then
+  if v_order.pharmacy_id is distinct from auth.uid() and coalesce(public.current_user_role(),'') <> 'admin' then
     raise exception 'Not authorized to update this order';
   end if;
 
