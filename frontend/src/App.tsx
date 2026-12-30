@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Clock3,
@@ -53,13 +53,15 @@ function Brand() {
 
 function Header({ count, savedCount, query, setQuery, signedIn }: { count: number; savedCount: number; query: string; setQuery: (value: string) => void; signedIn: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  useEffect(() => { const onShortcut = (event: KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); searchInputRef.current?.focus(); } }; window.addEventListener('keydown', onShortcut); return () => window.removeEventListener('keydown', onShortcut); }, []);
   return <header className="site-header">
     <div className="header-top"><div className="header-inner">
       <Brand />
       <div className="location-pill"><MapPin size={15} /><span>Service area</span><strong>Coming soon</strong><ChevronDown size={14} /></div>
       <form className="header-search" onSubmit={e => { e.preventDefault(); navigate('/catalog'); }}>
-        <Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search medicines, brands and health essentials" aria-label="Search catalogue" /><kbd>⌘ K</kbd>
+        <Search size={18} /><input ref={searchInputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search medicines, brands and health essentials" aria-label="Search catalogue" /><kbd>⌘ K</kbd>
       </form>
       <div className="header-actions">
         <Link className="saved-link" to="/saved" aria-label={`Saved items, ${savedCount}`}><Bookmark size={19}/><span>Saved</span>{savedCount > 0 && <b>{savedCount}</b>}</Link>
@@ -69,7 +71,7 @@ function Header({ count, savedCount, query, setQuery, signedIn }: { count: numbe
       <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X /> : <Menu />}</button>
     </div></div>
     <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`}><div className="nav-inner">
-      <NavLink to="/catalog">Medicines</NavLink><a href="/catalog#wellness">Wellness</a><a href="/catalog#everyday">Personal care</a><a href="/catalog#prescription">Prescription medicines</a><a href="#how-it-works">How MediGo works</a>
+      <NavLink to="/catalog">Medicines</NavLink><Link to="/catalog?category=Wellness">Wellness</Link><Link to="/catalog?category=Everyday%20care">Personal care</Link><Link to="/catalog?category=Prescription">Prescription medicines</Link><Link to="/#how-it-works">How MediGo works</Link>
       <span className="nav-spacer" /><span className="nav-promise"><ShieldCheck size={15} /> Pharmacy-led fulfilment</span>
     </div></nav>
   </header>;
