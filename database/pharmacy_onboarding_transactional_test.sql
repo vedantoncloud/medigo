@@ -45,6 +45,16 @@ begin
   if (select status from public.pharmacy_applications where id=v_application) <> 'approved' then
     raise exception 'Application status did not change to approved';
   end if;
+
+  perform set_config('request.jwt.claim.sub',v_applicant::text,true);
+  perform public.set_pharmacy_open_status(true);
+  if not exists (select 1 from public.pharmacies where id=v_applicant and is_open=true) then
+    raise exception 'Verified pharmacy could not enable new orders';
+  end if;
+  perform public.set_pharmacy_open_status(false);
+  if not exists (select 1 from public.pharmacies where id=v_applicant and is_open=false) then
+    raise exception 'Verified pharmacy could not pause new orders';
+  end if;
 end;
 $test$;
 
