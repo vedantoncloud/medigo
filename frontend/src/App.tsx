@@ -242,6 +242,8 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
   const [rejectionReasons,setRejectionReasons]=useState<Record<string,string>>({});
   const [pharmacy,setPharmacy]=useState<any>(null);
   const [pharmacies,setPharmacies]=useState<any[]>([]);
+  const [applications,setApplications]=useState<any[]>([]);
+  const [applicationReasons,setApplicationReasons]=useState<Record<string,string>>({});
   const [adminStats,setAdminStats]=useState({orders:0,pharmacies:0,medicines:0});
   const [actionBusy,setActionBusy]=useState<string|null>(null);
 
@@ -280,15 +282,17 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
         setOrders(ordersResult.data??[]);
         setPrescriptions(prescriptionRows);
       }else{
-        const [ordersResult,pharmaciesResult,medicinesResult]=await Promise.all([
+        const [ordersResult,pharmaciesResult,medicinesResult,applicationsResult]=await Promise.all([
           supabase.from('orders').select('id',{count:'exact',head:true}),
-          supabase.from('pharmacies') .select('id,name,city,is_verified,is_open,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(12),
-          supabase.from('medicines').select('id',{count:'exact',head:true})
+          supabase.from('pharmacies').select('id,name,city,is_verified,is_open,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(12),
+          supabase.from('medicines').select('id',{count:'exact',head:true}),
+          supabase.from('pharmacy_applications').select('id,applicant_id,business_name,license_number,address,city,state,pincode,contact_phone,license_file_path,status,review_reason,created_at').order('created_at',{ascending:false}).limit(30)
         ]);
         if(!active)return;
-        if(ordersResult.error||pharmaciesResult.error||medicinesResult.error)setWorkspaceError('Admin reporting data could not be loaded.');
+        if(ordersResult.error||pharmaciesResult.error||medicinesResult.error||applicationsResult.error)setWorkspaceError('Admin reporting data could not be loaded.');
         setAdminStats({orders:ordersResult.count??0,pharmacies:pharmaciesResult.count??0,medicines:medicinesResult.count??0});
         setPharmacies(pharmaciesResult.data??[]);
+        setApplications(applicationsResult.data??[]);
       }
       setWorkspaceLoading(false);
     };
@@ -313,6 +317,8 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
   };
   const reviewPrescription=async(prescriptionId:string,orderId:string,decision:'verified'|'rejected')=>{const reason=(rejectionReasons[prescriptionId]||'').trim();if(decision==='rejected'&&!reason){setWorkspaceError('Add a clear rejection reason before rejecting a prescription.');return;}setActionBusy(prescriptionId);setWorkspaceError('');const {error}=await supabase.rpc('review_prescription',{p_prescription_id:prescriptionId,p_decision:decision,p_rejection_reason:decision==='rejected'?reason:null});if(error)setWorkspaceError(error.message);else{setPrescriptions(current=>current.map(item=>item.id===prescriptionId?{...item,status:decision}:item));setOrders(current=>current.map(order=>order.id===orderId?{...order,status:decision==='verified'?'prescription_verified':'rejected'}:order));}setActionBusy(null);};
   const openPrescription=async(filePath:string)=>{const popup=window.open('about:blank','_blank');if(!popup){setWorkspaceError('Allow pop-ups to open the private prescription securely.');return;}const {data,error}=await supabase.storage.from('prescriptions').createSignedUrl(filePath,60);if(error||!data?.signedUrl){popup.close();setWorkspaceError('The private prescription could not be opened.');return;}popup.location.href=data.signedUrl;};
+  const reviewApplication=async(applicationId:string,decision:'approved'|'rejected')=>{const reason=(applicationReasons[applicationId]||'').trim();if(decision==='rejected'&&!reason){setWorkspaceError('Add a clear reason before rejecting a pharmacy application.');return;}setActionBusy(applicationId);setWorkspaceError('');const {error}=await supabase.rpc('review_pharmacy_application',{p_application_id:applicationId,p_decision:decision,p_rejection_reason:decision==='rejected'?reason:null});if(error)setWorkspaceError(error.message);else{const app=applications.find(item=>item.id===applicationId);setApplications(current=>current.map(item=>item.id===applicationId?{...item,status:decision,review_reason:decision==='rejected'?reason:null}:item));if(decision==='approved'&&app){setAdminStats(current=>({...current,pharmacies:current.pharmacies+1}));setPharmacies(current=>[{id:app.applicant_id,name:app.business_name,city:app.city,is_verified:true,is_open:false},...current].slice(0,12));}}setActionBusy(null);};
+  const openLicenseDocument=async(filePath:string)=>{const popup=window.open('about:blank','_blank');if(!popup){setWorkspaceError('Allow pop-ups to open the private licence document.');return;}const {data,error}=await supabase.storage.from('pharmacy-licenses').createSignedUrl(filePath,60);if(error||!data?.signedUrl){popup.close();setWorkspaceError('The private licence document could not be opened.');return;}popup.location.href=data.signedUrl;};
   const statusLabel=(status:string)=>status.replaceAll('_',' ').replace(/^\w/,letter=>letter.toUpperCase());
   const nextAction=(status:string):{label:string;next:string}|null=>{
     if(status==='requested')return {label:'Accept order',next:'pharmacy_accepted'};
@@ -339,10 +345,11 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
       </section></>
     ):(
       <><div className="admin-metric-grid"><div className="admin-metric"><span>Orders</span><strong>{adminStats.orders}</strong></div><div className="admin-metric"><span>Pharmacy profiles</span><strong>{adminStats.pharmacies}</strong></div><div className="admin-metric"><span>Medicine records</span><strong>{adminStats.medicines}</strong></div></div>
-      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">PARTNER NETWORK</span><h2>Pharmacy verification queue</h2></div><span className="live-pill"><i/> Live database</span></div>
-        {pharmacies.length===0?<p>No pharmacy applications have been submitted yet. This dashboard does not invent partner counts or approval status.</p>:<div className="workspace-order-list">{pharmacies.map(item=><article className="workspace-order-row" key={item.id}><div className="workspace-order-main"><strong>{item.name}</strong><small>{item.city}</small></div><span className={`verification-state ${item.is_verified?'verified':'pending'}`}>{item.is_verified?'Verified':'Pending review'}</span><span className="workspace-order-meta">{item.is_open?'Open':'Closed'}</span></article>)}</div>}
-        <p className="admin-review-note">Verification decisions require an independent review of pharmacy licence documents. This workspace is read-only until that controlled review workflow is implemented.</p>
-      </section></>
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">PARTNER NETWORK</span><h2>Licence applications</h2></div><span className="live-pill"><i/> Live database</span></div>
+        {applications.filter(item=>item.status==='pending').length===0?<p>No pharmacy applications are waiting for review.</p>:<div className="application-review-list">{applications.filter(item=>item.status==='pending').map(item=><article className="application-review-card" key={item.id}><div className="application-review-details"><strong>{item.business_name}</strong><small>Licence {item.license_number} · {item.city}, {item.state}</small><p>{item.address}{item.pincode?`, ${item.pincode}`:''} · {item.contact_phone}</p></div><div className="application-review-actions"><button className="button-secondary" onClick={()=>void openLicenseDocument(item.license_file_path)}><FileText size={14}/> View private licence</button><button className="button-secondary" disabled={actionBusy===item.id} onClick={()=>void reviewApplication(item.id,'approved')}>{actionBusy===item.id?'Reviewing…':'Approve & verify'}</button><input aria-label={`Rejection reason for ${item.business_name}`} value={applicationReasons[item.id]||''} onChange={event=>setApplicationReasons(current=>({...current,[item.id]:event.target.value}))} placeholder="Reason if rejecting"/><button className="button-danger" disabled={actionBusy===item.id||!(applicationReasons[item.id]||'').trim()} onClick={()=>void reviewApplication(item.id,'rejected')}>Reject</button></div></article>)}</div>}
+        <p className="admin-review-note">Approve only after independently checking the original drug licence and matching the registered business details. Approval creates the pharmacy profile and grants the pharmacy role; it does not activate delivery or inventory automatically.</p>
+      </section>
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">VERIFIED PARTNERS</span><h2>Pharmacy profiles</h2></div></div>{pharmacies.length===0?<p>No verified pharmacy profiles yet.</p>:<div className="workspace-order-list">{pharmacies.map(item=><article className="workspace-order-row" key={item.id}><div className="workspace-order-main"><strong>{item.name}</strong><small>{item.city}</small></div><span className={`verification-state ${item.is_verified?'verified':'pending'}`}>{item.is_verified?'Verified':'Pending review'}</span><span className="workspace-order-meta">{item.is_open?'Open':'Closed'}</span></article>)}</div>}</section></>
     )}
   </main>;
 }
