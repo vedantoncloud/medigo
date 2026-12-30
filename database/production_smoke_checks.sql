@@ -34,6 +34,26 @@ begin
 
   if exists (select 1 from storage.buckets where id='prescriptions' and public=true)
   then raise exception 'Prescription bucket must remain private'; end if;
+
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='pharmacy_inventory' and column_name='price_verified_by'
+  ) or not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='orders' and column_name='inventory_released_at'
+  ) then raise exception 'Pharmacy pricing or inventory reservation columns are missing'; end if;
+
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public'
+      and p.proname in ('create_order','review_prescription','update_order_status')
+      and p.prosecdef
+  ) then raise exception 'A public RPC wrapper is unexpectedly SECURITY DEFINER'; end if;
+
+  if not exists (
+    select 1 from pg_trigger
+    where tgname='pharmacy_inventory_price_audit' and not tgisinternal
+  ) then raise exception 'Pharmacy price audit trigger is missing'; end if;
 end $$;
 
 -- Authenticated non-owner smoke check: should return zero rows without policy recursion.
