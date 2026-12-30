@@ -502,7 +502,7 @@ begin
   insert into public.order_events(order_id,status,actor_id,comment)
     values(p_order_id,p_next_status,auth.uid(),nullif(trim(coalesce(p_comment,'')),''));
 end;
-$;
+$fn$;
 
 revoke all on function public.review_prescription(uuid,text,text) from public, anon;
 revoke all on function public.update_order_status(uuid,text,text) from public, anon;
