@@ -26,6 +26,10 @@ create unique index if not exists idx_pharmacy_applications_one_pending
   on public.pharmacy_applications(applicant_id) where status='pending';
 create index if not exists idx_pharmacy_applications_status_created
   on public.pharmacy_applications(status,created_at desc);
+create unique index if not exists idx_pharmacy_applications_active_license
+  on public.pharmacy_applications(lower(trim(license_number))) where status in ('pending','approved');
+create unique index if not exists idx_pharmacy_private_unique_license
+  on public.pharmacy_private(lower(trim(license_number)));
 create index if not exists idx_pharmacy_applications_reviewed_by
   on public.pharmacy_applications(reviewed_by) where reviewed_by is not null;
 
@@ -119,6 +123,9 @@ begin
   end if;
 
   if p_decision='approved' then
+    if not exists (select 1 from storage.objects where bucket_id='pharmacy-licenses' and name=v_application.license_file_path) then
+      raise exception 'The pharmacy licence document is missing';
+    end if;
     select email into v_contact_email
       from public.profiles where id=v_application.applicant_id;
 
