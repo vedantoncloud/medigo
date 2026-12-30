@@ -46,6 +46,7 @@ Apply in this order to a fresh Supabase project:
 2. `database/production_hardening.sql`
 3. `database/production_performance.sql`
 4. `database/pharmacy_inventory_pricing.sql`
+5. `database/pharmacy_price_audit_fix.sql`
 
 Run `database/production_smoke_checks.sql` as the database owner after applying migrations. It checks RLS enablement, least-privilege grants, role-column protection, RPC execution grants and private prescription storage. It does not replace two-account owner/non-owner authorization tests.
 
