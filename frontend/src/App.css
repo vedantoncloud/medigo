@@ -221,3 +221,20 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .inventory-verification .button-secondary{font-size:9px;padding:8px 10px;white-space:nowrap}
 @media(max-width:900px){.inventory-form{grid-template-columns:repeat(2,minmax(0,1fr))}.inventory-form .inventory-source-field{grid-column:1/-1}.inventory-row{grid-template-columns:1fr 1fr}.inventory-verification{justify-content:flex-start}}
 @media(max-width:600px){.inventory-form{grid-template-columns:1fr}.inventory-form .inventory-source-field{grid-column:auto}.inventory-row{grid-template-columns:1fr}.inventory-verification{justify-content:space-between}}
+
+.medicine-manager{max-width:none}
+.medicine-admin-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:18px;border:1px solid #edf0e8;border-radius:14px;background:#fafbf8}
+.medicine-admin-form label{display:flex;flex-direction:column;gap:6px;font-size:9px;font-weight:800;color:#68745e}
+.medicine-admin-form input,.medicine-admin-form select,.medicine-admin-form textarea{width:100%;min-width:0;padding:10px;border:1px solid #e3e9dc;border-radius:9px;background:#fff;color:#35402f;font-size:10px}
+.medicine-admin-form .medicine-admin-wide{grid-column:span 3}
+.medicine-admin-form .medicine-rx-check{flex-direction:row;align-items:center;gap:8px}
+.medicine-admin-form .medicine-rx-check input{width:15px;height:15px}
+.medicine-admin-form .button-primary{align-self:end;min-height:36px;font-size:10px}
+.medicine-admin-list{display:flex;flex-direction:column;margin-top:16px}
+.medicine-admin-row{display:grid;grid-template-columns:minmax(220px,1fr) minmax(100px,.4fr) auto;align-items:center;gap:12px;padding:13px 0;border-top:1px solid #edf0e8}
+.medicine-admin-row>div{display:flex;flex-direction:column;gap:5px}
+.medicine-admin-row strong{font-size:11px;color:#3d4b34}
+.medicine-admin-row small{font-size:9px;color:#899382}
+.medicine-admin-row .button-secondary{font-size:9px;padding:8px 11px}
+@media(max-width:850px){.medicine-admin-form{grid-template-columns:1fr 1fr}.medicine-admin-form .medicine-admin-wide{grid-column:1/-1}}
+@media(max-width:600px){.medicine-admin-form{grid-template-columns:1fr}.medicine-admin-form .medicine-admin-wide{grid-column:auto}.medicine-admin-row{grid-template-columns:1fr auto}.medicine-admin-row .button-secondary{grid-column:2;grid-row:1}}
