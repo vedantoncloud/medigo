@@ -54,6 +54,26 @@ begin
     select 1 from pg_trigger
     where tgname='pharmacy_inventory_price_audit' and not tgisinternal
   ) then raise exception 'Pharmacy price audit trigger is missing'; end if;
+
+  if not exists (
+    select 1 from pg_tables where schemaname='public' and tablename='pharmacy_applications'
+  ) then raise exception 'Pharmacy application table is missing'; end if;
+
+  if not exists (
+    select 1 from pg_tables t join pg_class c on c.relname=t.tablename
+    join pg_namespace n on n.oid=c.relnamespace and n.nspname=t.schemaname
+    where t.schemaname='public' and t.tablename='pharmacy_applications' and c.relrowsecurity
+  ) then raise exception 'Pharmacy application RLS is disabled'; end if;
+
+  if has_table_privilege('authenticated','public.pharmacy_applications','UPDATE')
+     or has_table_privilege('authenticated','public.pharmacy_applications','DELETE')
+  then raise exception 'Applicants can directly alter or delete their licence review record'; end if;
+
+  if exists (select 1 from storage.buckets where id='pharmacy-licenses' and public=true)
+  then raise exception 'Pharmacy licence bucket must remain private'; end if;
+
+  if has_function_privilege('anon','public.review_pharmacy_application(uuid,text,text)','EXECUTE')
+  then raise exception 'Anonymous pharmacy application review is granted'; end if;
 end $$;
 
 -- Authenticated non-owner smoke check: should return zero rows without policy recursion.
