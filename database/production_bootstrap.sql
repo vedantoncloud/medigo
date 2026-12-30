@@ -457,7 +457,7 @@ begin
       values(v_order_id,'rejected',auth.uid(),'Prescription rejected by pharmacy');
   end if;
 end;
-$;
+$fn$;
 
 create or replace function public.update_order_status(
   p_order_id uuid,
@@ -467,7 +467,8 @@ create or replace function public.update_order_status(
 language plpgsql
 security definer
 set search_path = ''
-as $fn$\1
+as $fn$
+declare
   v_order public.orders%rowtype;
   v_allowed boolean := false;
 begin
