@@ -165,13 +165,111 @@ function AuthPage({ mode }: { mode: 'login'|'register' }) {
 }
 
 function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }) {
-  const [role,setRole]=useState<string|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState('');
-  useEffect(()=>{let active=true;const check=async()=>{if(!session){setLoading(false);return;}if(!isSupabaseConfigured){setLoading(false);return;}const {data,error}=await supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle();if(!active)return;if(error)setError('The MediGo profile schema is not available yet.');else setRole(data?.role??null);setLoading(false);};void check();return()=>{active=false;};},[session]);
+  const [role,setRole]=useState<string|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [workspaceLoading,setWorkspaceLoading]=useState(false);
+  const [workspaceError,setWorkspaceError]=useState('');
+  const [orders,setOrders]=useState<any[]>([]);
+  const [pharmacy,setPharmacy]=useState<any>(null);
+  const [pharmacies,setPharmacies]=useState<any[]>([]);
+  const [adminStats,setAdminStats]=useState({orders:0,pharmacies:0,medicines:0});
+  const [actionBusy,setActionBusy]=useState<string|null>(null);
+
+  useEffect(()=>{
+    let active=true;
+    const check=async()=>{
+      if(!session){setLoading(false);return;}
+      if(!isSupabaseConfigured){setLoading(false);return;}
+      const {data,error}=await supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
+      if(!active)return;
+      if(error)setError('The MediGo profile schema is not available yet.');
+      else setRole(data?.role??null);
+      setLoading(false);
+    };
+    void check();
+    return()=>{active=false;};
+  },[session]);
+
+  useEffect(()=>{
+    if(!session||!isSupabaseConfigured||!role||(role!==kind&&role!=='admin'))return;
+    let active=true;
+    const load=async()=>{
+      setWorkspaceLoading(true);
+      setWorkspaceError('');
+      if(kind==='pharmacy'){
+        const [profileResult,ordersResult]=await Promise.all([
+          supabase.from('pharmacies').select('name,city,is_verified,is_open').eq('id',session.user.id).maybeSingle(),
+          supabase.from('orders').select('id,status,total_amount,created_at').eq('pharmacy_id',session.user.id).order('created_at',{ascending:false}).limit(30)
+        ]);
+        if(!active)return;
+        if(profileResult.error||ordersResult.error)setWorkspaceError('Pharmacy operations data could not be loaded.');
+        setPharmacy(profileResult.data??null);
+        setOrders(ordersResult.data??[]);
+      }else{
+        const [ordersResult,pharmaciesResult,medicinesResult]=await Promise.all([
+          supabase.from('orders').select('id',{count:'exact',head:true}),
+          supabase.from('pharmacies').select('id,name,city,is_verified,is_open,created_at').order('created_at',{ascending:false}).limit(12),
+          supabase.from('medicines').select('id',{count:'exact',head:true})
+        ]);
+        if(!active)return;
+        if(ordersResult.error||pharmaciesResult.error||medicinesResult.error)setWorkspaceError('Admin reporting data could not be loaded.');
+        setAdminStats({orders:ordersResult.count??0,pharmacies:pharmaciesResult.data?.length??0,medicines:medicinesResult.count??0});
+        setPharmacies(pharmaciesResult.data??[]);
+      }
+      setWorkspaceLoading(false);
+    };
+    void load();
+    let channel=supabase.channel(`workspace-orders-${kind}-${session.user.id}`);
+    if(kind==='pharmacy'){
+      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:`pharmacy_id=eq.${session.user.id}`},()=>{void load();});
+    }else{
+      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>{void load();});
+    }
+    channel.subscribe();
+    return()=>{active=false;void supabase.removeChannel(channel);};
+  },[session,role,kind]);
+
+  const updateStatus=async(orderId:string,nextStatus:string)=>{
+    setActionBusy(orderId);
+    setWorkspaceError('');
+    const {error}=await supabase.rpc('update_order_status',{p_order_id:orderId,p_next_status:nextStatus,p_comment:'Updated from the MediGo pharmacy workspace'});
+    if(error)setWorkspaceError(error.message);
+    else setOrders(current=>current.map(order=>order.id===orderId?{...order,status:nextStatus}:order));
+    setActionBusy(null);
+  };
+  const statusLabel=(status:string)=>status.replaceAll('_',' ').replace(/^\w/,letter=>letter.toUpperCase());
+  const nextAction=(status:string):{label:string;next:string}|null=>{
+    if(status==='requested')return {label:'Accept order',next:'pharmacy_accepted'};
+    if(status==='prescription_verified')return {label:'Accept order',next:'pharmacy_accepted'};
+    if(status==='pharmacy_accepted')return {label:'Start preparing',next:'preparing'};
+    if(status==='preparing')return {label:'Mark ready',next:'ready_for_pickup'};
+    if(status==='ready_for_pickup')return {label:'Dispatch order',next:'out_for_delivery'};
+    if(status==='out_for_delivery')return {label:'Mark delivered',next:'delivered'};
+    return null;
+  };
+
   if(loading)return <main className="page-wrap"><div className="empty-state">Checking secure workspace access…</div></main>;
   if(!session)return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Sign in required</h2><p>Workspace access requires an authenticated account.</p><Link to="/login" className="button-primary">Sign in</Link></div></main>;
   if(error||!role)return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Workspace setup pending</h2><p>{error||'Your account does not have an assigned workspace role.'}</p></div></main>;
   if(role!==kind&&role!=='admin')return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Access restricted</h2><p>This account is not authorized to access the {kind} workspace.</p></div></main>;
-  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">MEDIGO OPERATIONS</span><h1>{kind==='pharmacy'?'Pharmacy workspace':'Platform administration'}</h1><p>Secure workspace · {session.user.email}</p></div><span className="live-pill"><i/> Authenticated</span></div><div className="workspace-pending"><Activity size={26}/><h2>Live operations are being connected.</h2><p>This workspace will show verified orders, inventory and audit events after the reviewed database migrations and pharmacy onboarding are complete. No demo metrics are presented as real business data.</p></div></main>;
+
+  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">MEDIGO OPERATIONS</span><h1>{kind==='pharmacy'?'Pharmacy workspace':'Platform administration'}</h1><p>Secure workspace · {session.user.email}</p></div><span className="live-pill"><i/> Authenticated</span></div>
+    {workspaceError&&<div className="workspace-alert" role="alert">{workspaceError}</div>}
+    {workspaceLoading?<div className="workspace-pending"><Activity size={26}/><p>Loading verified operational data…</p></div>:kind==='pharmacy'?(
+      <><section className="workspace-pending pharmacy-profile-card"><div><span className="eyebrow">PHARMACY PROFILE</span><h2>{pharmacy?.name??'Pharmacy profile not found'}</h2><p>{pharmacy?.city??'Complete pharmacy onboarding to activate this workspace.'}</p></div><span className={`verification-state ${pharmacy?.is_verified?'verified':'pending'}`}>{pharmacy?.is_verified?'Verified':'Verification pending'}</span></section>
+      {!pharmacy?.is_verified&&<div className="workspace-alert">Order actions stay locked until a licensed pharmacy profile is reviewed and verified.</div>}
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">FULFILMENT</span><h2>Recent orders</h2></div><span className="live-pill"><i/> Live updates</span></div>
+        {orders.length===0?<p>No pharmacy orders yet. Orders will appear here after customers submit requests to this verified pharmacy.</p>:<div className="workspace-order-list">{orders.map(order=>{const action=nextAction(order.status);return <article className="workspace-order-row" key={order.id}><div className="workspace-order-main"><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{statusLabel(order.status)}</span><strong className="order-amount">₹{Number(order.total_amount).toFixed(2)}</strong><div className="workspace-order-actions">{order.status==='prescription_required'?<small>Prescription review required</small>:action&&pharmacy?.is_verified?<button className="button-secondary" disabled={actionBusy===order.id} onClick={()=>void updateStatus(order.id,action.next)}>{actionBusy===order.id?'Updating…':action.label}</button>:<small>No action required</small>}</div></article>;})}</div>}
+      </section></>
+    ):(
+      <><div className="admin-metric-grid"><div className="admin-metric"><span>Orders</span><strong>{adminStats.orders}</strong></div><div className="admin-metric"><span>Pharmacy profiles</span><strong>{adminStats.pharmacies}</strong></div><div className="admin-metric"><span>Medicine records</span><strong>{adminStats.medicines}</strong></div></div>
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">PARTNER NETWORK</span><h2>Pharmacy verification queue</h2></div><span className="live-pill"><i/> Live database</span></div>
+        {pharmacies.length===0?<p>No pharmacy applications have been submitted yet. This dashboard does not invent partner counts or approval status.</p>:<div className="workspace-order-list">{pharmacies.map(item=><article className="workspace-order-row" key={item.id}><div className="workspace-order-main"><strong>{item.name}</strong><small>{item.city}</small></div><span className={`verification-state ${item.is_verified?'verified':'pending'}`}>{item.is_verified?'Verified':'Pending review'}</span><span className="workspace-order-meta">{item.is_open?'Open':'Closed'}</span></article>)}</div>}
+        <p className="admin-review-note">Verification decisions require an independent review of pharmacy licence documents. This workspace is read-only until that controlled review workflow is implemented.</p>
+      </section></>
+    )}
+  </main>;
 }
 
 function Account({ session }: { session: any }) {
