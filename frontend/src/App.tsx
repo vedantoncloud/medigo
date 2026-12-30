@@ -292,6 +292,7 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
   const [rejectionReasons,setRejectionReasons]=useState<Record<string,string>>({});
   const [pharmacy,setPharmacy]=useState<any>(null);
   const [pharmacies,setPharmacies]=useState<any[]>([]);
+  const [medicineRecords,setMedicineRecords]=useState<any[]>([]);
   const [applications,setApplications]=useState<any[]>([]);
   const [applicationReasons,setApplicationReasons]=useState<Record<string,string>>({});
   const [adminStats,setAdminStats]=useState({orders:0,pharmacies:0,medicines:0});
@@ -339,13 +340,14 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
         const [ordersResult,pharmaciesResult,medicinesResult,applicationsResult]=await Promise.all([
           supabase.from('orders').select('id',{count:'exact',head:true}),
           supabase.from('pharmacies').select('id,name,city,is_verified,is_open,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(12),
-          supabase.from('medicines').select('id',{count:'exact',head:true}),
+          supabase.from('medicines').select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,is_active',{count:'exact'}).order('name').limit(100),
           supabase.from('pharmacy_applications').select('id,applicant_id,business_name,license_number,address,city,state,pincode,contact_phone,license_file_path,status,review_reason,created_at').order('created_at',{ascending:false}).limit(30)
         ]);
         if(!active)return;
         if(ordersResult.error||pharmaciesResult.error||medicinesResult.error||applicationsResult.error)setWorkspaceError('Admin reporting data could not be loaded.');
         setAdminStats({orders:ordersResult.count??0,pharmacies:pharmaciesResult.count??0,medicines:medicinesResult.count??0});
         setPharmacies(pharmaciesResult.data??[]);
+        setMedicineRecords(medicinesResult.data??[]);
         setApplications(applicationsResult.data??[]);
       }
       setWorkspaceLoading(false);
@@ -406,7 +408,8 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
         {applications.filter(item=>item.status==='pending').length===0?<p>No pharmacy applications are waiting for review.</p>:<div className="application-review-list">{applications.filter(item=>item.status==='pending').map(item=><article className="application-review-card" key={item.id}><div className="application-review-details"><strong>{item.business_name}</strong><small>Licence {item.license_number} · {item.city}, {item.state}</small><p>{item.address}{item.pincode?`, ${item.pincode}`:''} · {item.contact_phone}</p></div><div className="application-review-actions"><button className="button-secondary" onClick={()=>void openLicenseDocument(item.license_file_path)}><FileText size={14}/> View private licence</button><button className="button-secondary" disabled={actionBusy===item.id} onClick={()=>void reviewApplication(item.id,'approved')}>{actionBusy===item.id?'Reviewing…':'Approve & verify'}</button><input aria-label={`Rejection reason for ${item.business_name}`} value={applicationReasons[item.id]||''} onChange={event=>setApplicationReasons(current=>({...current,[item.id]:event.target.value}))} placeholder="Reason if rejecting"/><button className="button-danger" disabled={actionBusy===item.id||!(applicationReasons[item.id]||'').trim()} onClick={()=>void reviewApplication(item.id,'rejected')}>Reject</button></div></article>)}</div>}
         <p className="admin-review-note">Approve only after independently checking the original drug licence and matching the registered business details. Approval creates the pharmacy profile and grants the pharmacy role; it does not activate delivery or inventory automatically.</p>
       </section>
-      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">VERIFIED PARTNERS</span><h2>Pharmacy profiles</h2></div></div>{pharmacies.length===0?<p>No verified pharmacy profiles yet.</p>:<div className="workspace-order-list">{pharmacies.map(item=><article className="workspace-order-row" key={item.id}><div className="workspace-order-main"><strong>{item.name}</strong><small>{item.city}</small></div><span className={`verification-state ${item.is_verified?'verified':'pending'}`}>{item.is_verified?'Verified':'Pending review'}</span><span className="workspace-order-meta">{item.is_open?'Open':'Closed'}</span></article>)}</div>}</section></>
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">VERIFIED PARTNERS</span><h2>Pharmacy profiles</h2></div></div>{pharmacies.length===0?<p>No verified pharmacy profiles yet.</p>:<div className="workspace-order-list">{pharmacies.map(item=><article className="workspace-order-row" key={item.id}><div className="workspace-order-main"><strong>{item.name}</strong><small>{item.city}</small></div><span className={`verification-state ${item.is_verified?'verified':'pending'}`}>{item.is_verified?'Verified':'Pending review'}</span><span className="workspace-order-meta">{item.is_open?'Open':'Closed'}</span></article>)}</div>}</section>
+      <MedicineCatalogManager items={medicineRecords} onChange={setMedicineRecords}/></>
     )}
   </main>;
 }
