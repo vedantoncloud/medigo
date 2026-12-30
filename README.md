@@ -49,6 +49,7 @@ Apply in this order to a fresh Supabase project:
 5. `database/pharmacy_price_audit_fix.sql`
 6. `database/pharmacy_onboarding.sql`
 7. `database/pharmacy_open_status.sql`
+8. `database/create_order_with_prescription.sql`
 
 Run `database/production_smoke_checks.sql` as the database owner after applying migrations. It checks RLS enablement, least-privilege grants, role-column protection, RPC execution grants and private storage. Run `database/order_flow_transactional_test.sql`, `database/pharmacy_onboarding_transactional_test.sql` and `database/rls_isolation_transactional_test.sql` for rollback-only tests of stock reservation/release, idempotency, prescription rejection, admin licence approval and customer/pharmacy cross-tenant isolation. These create synthetic records inside a transaction and roll them back; they do not replace two-account owner/non-owner authorization tests.
 
