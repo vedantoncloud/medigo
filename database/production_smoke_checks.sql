@@ -84,5 +84,6 @@ select
   (select count(*) from public.profiles) as visible_profiles,
   (select count(*) from public.carts) as visible_carts,
   (select count(*) from public.orders) as visible_orders,
-  (select count(*) from public.prescriptions) as visible_prescriptions;
+  (select count(*) from public.prescriptions) as visible_prescriptions,
+  (select count(*) from public.pharmacy_applications) as visible_pharmacy_applications;
 rollback;
