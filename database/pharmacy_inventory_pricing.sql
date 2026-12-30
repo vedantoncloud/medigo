@@ -31,6 +31,45 @@ create index if not exists idx_inventory_price_verified
   on public.pharmacy_inventory(pharmacy_id, price_verified_at desc)
   where price is not null;
 
+create or replace function private.set_inventory_price_audit()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $
+begin
+  if tg_op = 'INSERT' then
+    if new.price is null then
+      new.price_verified_at := null;
+      new.price_verified_by := null;
+    else
+      new.price_verified_at := now();
+      new.price_verified_by := auth.uid();
+    end if;
+  elsif new.price is distinct from old.price
+     or new.mrp is distinct from old.mrp
+     or new.price_source_url is distinct from old.price_source_url
+     or new.price_verified_at is distinct from old.price_verified_at then
+    if new.price is null then
+      new.price_verified_at := null;
+      new.price_verified_by := null;
+    else
+      new.price_verified_at := now();
+      new.price_verified_by := auth.uid();
+    end if;
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+revoke all on function private.set_inventory_price_audit() from public, anon, authenticated;
+drop trigger if exists pharmacy_inventory_price_audit on public.pharmacy_inventory;
+create trigger pharmacy_inventory_price_audit
+before insert or update of price, mrp, price_source_url, price_verified_at
+on public.pharmacy_inventory
+for each row execute function private.set_inventory_price_audit();
+
 create or replace function private.create_order(
   p_customer_id uuid,
   p_pharmacy_id uuid,
@@ -47,6 +86,7 @@ declare
   v_price numeric(10,2);
   v_price_verified_at timestamptz;
   v_price_source_url text;
+  v_price_verified_by uuid;
   v_requires_rx boolean;
   v_total numeric(10,2) := 0;
   v_any_rx boolean := false;
@@ -93,8 +133,8 @@ begin
       raise exception 'Invalid item quantity';
     end if;
 
-    select pi.price, pi.price_verified_at, pi.price_source_url, m.requires_prescription
-      into v_price, v_price_verified_at, v_price_source_url, v_requires_rx
+    select pi.price, pi.price_verified_at, pi.price_source_url, pi.price_verified_by, m.requires_prescription
+      into v_price, v_price_verified_at, v_price_source_url, v_price_verified_by, v_requires_rx
       from public.pharmacy_inventory pi
       join public.medicines m on m.id = pi.medicine_id
       where pi.pharmacy_id = p_pharmacy_id
@@ -107,7 +147,7 @@ begin
     if v_price is null or v_price <= 0 then
       raise exception 'This pharmacy has not set a valid item price';
     end if;
-    if v_price_verified_at is null or v_price_verified_at < now() - interval '7 days' then
+    if v_price_verified_at is null or v_price_verified_by is null or v_price_verified_at < now() - interval '7 days' then
       raise exception 'This pharmacy price needs re-verification';
     end if;
     if v_price_source_url is null or v_price_source_url !~* '^https?://' then
