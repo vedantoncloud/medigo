@@ -153,3 +153,9 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .admin-metric strong{font:800 28px Manrope;color:#3d4b34}
 .admin-review-note{margin-top:18px;padding-top:14px;border-top:1px solid #edf0e8;font-size:10px;line-height:1.7;color:#899382}
 @media(max-width:700px){.account-order-row{grid-template-columns:1fr auto;gap:8px}.account-order-row>strong:last-child{grid-column:2;grid-row:1}.account-order-row .order-status{grid-column:1}.pharmacy-profile-card{align-items:flex-start;flex-direction:column}.admin-metric-grid{grid-template-columns:1fr 1fr}.workspace-order-row{grid-template-columns:1fr auto;gap:9px}.workspace-order-row .order-amount{grid-column:2;grid-row:1}.workspace-order-actions{grid-column:1/-1;justify-content:flex-start}.workspace-order-meta{grid-column:2;grid-row:2}}
+
+.prescription-review-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:7px;max-width:440px}
+.prescription-review-actions input{min-width:150px;max-width:210px;padding:9px 10px;border:1px solid #e4e9de;border-radius:9px;background:#fbfcf9;font-size:10px;color:#394532}
+.button-danger{padding:9px 12px;border:1px solid #ead3d0;border-radius:10px;background:#fff6f5;color:#a15f58;font-size:10px;font-weight:800}
+.button-danger:hover{background:#f9e9e7}
+@media(max-width:700px){.prescription-review-actions{justify-content:flex-start;max-width:none}.prescription-review-actions input{flex:1;min-width:100%}}
