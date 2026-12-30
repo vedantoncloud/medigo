@@ -3,7 +3,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, us
 import {
   Activity, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Clock3,
   Bookmark, Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
-  ShieldCheck, ShoppingBag, Sparkles, Stethoscope, Trash2, Truck, UserRound, X
+  ShieldCheck, ShoppingBag, Sparkles, Trash2, Truck, UserRound, X
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import './App.css';
