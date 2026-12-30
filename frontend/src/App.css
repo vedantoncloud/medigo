@@ -119,3 +119,37 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .hero-product-note small{font-size:8px;color:#899482}
 @media(max-width:900px){.hero-product-scene{transform:scale(.9)}}
 @media(max-width:650px){.hero-product-scene{width:100%;height:285px;transform:scale(.83);transform-origin:top center;margin:12px 0 -32px}.hero-product-main{width:205px;height:250px;top:20px}.hero-product-main img{height:180px}.hero-product-side{width:128px;height:160px;right:-6px}.hero-product-side img{height:110px}.hero-product-mini{width:125px;height:145px;left:-6px}.hero-product-mini img{height:100px}.hero-product-note{right:-4px;bottom:2px;padding:9px 11px}.hero-product-note small{font-size:7px}}
+
+/* Live customer and operations workspaces */
+.account-orders{max-width:none}
+.account-orders-head,.orders-panel-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
+.account-orders-head>div,.orders-panel-head>div{display:flex;align-items:center;gap:12px}
+.account-orders-head h2,.orders-panel-head h2{font:700 19px Manrope;color:#35402f;margin:0}
+.account-orders-head svg{color:var(--olive)}
+.account-order-list,.workspace-order-list{display:flex;flex-direction:column}
+.account-order-row,.workspace-order-row{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(130px,1fr) minmax(90px,.6fr);align-items:center;gap:14px;padding:16px 0;border-top:1px solid #edf0e8}
+.account-order-row>div,.workspace-order-main{display:flex;flex-direction:column;gap:5px}
+.account-order-row strong,.workspace-order-main strong{font-size:12px;color:#3c4936}
+.account-order-row small,.workspace-order-main small{font-size:9px;color:#899382}
+.order-status,.verification-state{display:inline-flex;width:max-content;align-items:center;padding:7px 10px;border-radius:999px;background:#f0f2ec;color:#68745e;font-size:9px;font-weight:800;text-transform:capitalize}
+.status-requested,.status-prescription_required,.pending{background:#fff4e7;color:#9b7044}
+.status-pharmacy_accepted,.status-preparing,.status-prescription_verified{background:#edf3e7;color:#637c49}
+.status-ready_for_pickup,.status-out_for_delivery{background:#edf2f7;color:#55738c}
+.status-delivered,.verified{background:#eaf4e8;color:#4f7a4b}
+.status-rejected,.status-cancelled{background:#f8eceb;color:#a2635e}
+.account-order-row>strong:last-child,.order-amount{font:700 12px Manrope;color:#47563d;text-align:right}
+.workspace-alert{margin:0 0 18px;padding:13px 15px;border:1px solid #efdfc9;border-radius:12px;background:#fff8ef;color:#936b42;font-size:11px;line-height:1.6}
+.pharmacy-profile-card{max-width:none;display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:18px}
+.pharmacy-profile-card h2{font:700 20px Manrope;color:#35402f;margin:8px 0 4px}
+.pharmacy-profile-card p{font-size:11px;color:#7d8776;margin:0}
+.orders-panel{max-width:none}
+.workspace-order-row{grid-template-columns:minmax(145px,1.2fr) minmax(125px,.9fr) minmax(85px,.6fr) minmax(145px,1fr)}
+.workspace-order-actions{display:flex;justify-content:flex-end;align-items:center}
+.workspace-order-actions small,.workspace-order-meta{font-size:9px;color:#8a9482}
+.workspace-order-actions .button-secondary{white-space:nowrap}
+.admin-metric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin-bottom:18px}
+.admin-metric{display:flex;flex-direction:column;gap:10px;padding:21px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 28px rgba(46,61,37,.035)}
+.admin-metric span{font-size:10px;color:#87917f}
+.admin-metric strong{font:800 28px Manrope;color:#3d4b34}
+.admin-review-note{margin-top:18px;padding-top:14px;border-top:1px solid #edf0e8;font-size:10px;line-height:1.7;color:#899382}
+@media(max-width:700px){.account-order-row{grid-template-columns:1fr auto;gap:8px}.account-order-row>strong:last-child{grid-column:2;grid-row:1}.account-order-row .order-status{grid-column:1}.pharmacy-profile-card{align-items:flex-start;flex-direction:column}.admin-metric-grid{grid-template-columns:1fr 1fr}.workspace-order-row{grid-template-columns:1fr auto;gap:9px}.workspace-order-row .order-amount{grid-column:2;grid-row:1}.workspace-order-actions{grid-column:1/-1;justify-content:flex-start}.workspace-order-meta{grid-column:2;grid-row:2}}
