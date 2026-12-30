@@ -411,8 +411,7 @@ create or replace function public.review_prescription(
 language plpgsql
 security definer
 set search_path = ''
-as $
-declare
+as $fn$\1
   v_order_id uuid;
   v_pharmacy_id uuid;
 begin
@@ -467,8 +466,7 @@ create or replace function public.update_order_status(
 language plpgsql
 security definer
 set search_path = ''
-as $
-declare
+as $fn$\1
   v_order public.orders%rowtype;
   v_allowed boolean := false;
 begin
