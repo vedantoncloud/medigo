@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Activity, ArrowRight, ChevronDown, ChevronRight, Clock3,
+  Activity, ArrowRight, Building2, ChevronDown, ChevronRight, Clock3, FileText,
   Bookmark, Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
-  ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, X
+  Lock, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, X
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import './App.css';
