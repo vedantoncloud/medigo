@@ -45,6 +45,7 @@ Apply in this order to a fresh Supabase project:
 1. `database/production_bootstrap.sql`
 2. `database/production_hardening.sql`
 3. `database/production_performance.sql`
+4. `database/pharmacy_inventory_pricing.sql`
 
 Run `database/production_smoke_checks.sql` as the database owner after applying migrations. It checks RLS enablement, least-privilege grants, role-column protection, RPC execution grants and private prescription storage. It does not replace two-account owner/non-owner authorization tests.
 
@@ -56,6 +57,7 @@ MediGo is a **development preview**, not an operating pharmacy or live ordering 
 - Prices, live stock, delivery fees and pharmacy availability are not verified or represented as live.
 - Cart and saved-item state are browser-local.
 - Live order placement remains disabled until verified pharmacies, their inventory, prescription review, payment and fulfilment workflows are connected and tested.
+- The order RPC now requires pharmacy-specific prices with a recent verification timestamp and source URL; rejected/cancelled orders release reserved stock.
 - No real customers, medicines, pharmacies, inventory, orders or prescriptions are currently seeded in the connected database.
 - Pharmacy/admin roles must be assigned through a controlled verification process; users cannot self-assign privileged roles.
 
