@@ -181,7 +181,7 @@ function Account({ session }: { session: any }) {
 }
 
 function Footer() {
-  return <footer className="site-footer"><div className="footer-main"><div><Brand/><p>Thoughtful access to local pharmacy care. Built around clarity, trust and responsible fulfilment.</p></div><div><strong>Explore</strong><Link to="/catalog">Medicine catalogue</Link><Link to="/catalog">Wellness</Link><Link to="/catalog">Everyday care</Link></div><div><strong>For partners</strong><Link to="/pharmacy">Pharmacy workspace</Link><Link to="/admin">Administration</Link></div><div><strong>Need help?</strong><span>Support contact details coming soon</span><span>Help information will be published before launch.</span></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} MediGo. All rights reserved.</span><span>Demo catalogue · Availability and prices require pharmacy confirmation.</span></div></footer>;
+  return <footer className="site-footer"><div className="footer-main"><div><Brand/><p>Thoughtful access to local pharmacy care. Built around clarity, trust and responsible fulfilment.</p></div><div><strong>Explore</strong><Link to="/catalog">Medicine catalogue</Link><Link to="/catalog">Wellness</Link><Link to="/catalog">Everyday care</Link></div><div><strong>For partners</strong><Link to="/pharmacy">Pharmacy workspace</Link><Link to="/admin">Administration</Link></div><div><strong>Need help?</strong><span>Support contact details coming soon</span><span>Help information will be published before launch.</span></div></div><div className="footer-bottom"><span>© 2026 MediGo. All rights reserved.</span><span>Demo catalogue · Availability and prices require pharmacy confirmation.</span></div></footer>;
 }
 
 function AppFrame() {
