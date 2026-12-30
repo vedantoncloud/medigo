@@ -71,7 +71,7 @@ function Header({ count, savedCount, query, setQuery, signedIn }: { count: numbe
       <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X /> : <Menu />}</button>
     </div></div>
     <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`}><div className="nav-inner">
-      <NavLink to="/catalog">Medicines</NavLink><Link to="/catalog?category=Wellness">Wellness</Link><Link to="/catalog?category=Everyday%20care">Personal care</Link><Link to="/catalog?category=Prescription">Prescription medicines</Link><Link to="/#how-it-works">How MediGo works</Link>
+      <NavLink to="/catalog">Medicines</NavLink><Link to="/catalog?category=Wellness">Wellness</Link><Link to="/catalog?category=Everyday%20care">Personal care</Link><Link to="/catalog?category=Prescription">Prescription medicines</Link><Link to="/#how-it-works">How MediGo works</Link><Link to="/partner/apply">For pharmacies</Link>
       <span className="nav-spacer" /><span className="nav-promise"><ShieldCheck size={15} /> Pharmacy-led fulfilment</span>
     </div></nav>
   </header>;
@@ -162,6 +162,73 @@ function AuthPage({ mode }: { mode: 'login'|'register' }) {
   const navigate=useNavigate();
   const submit=async(e:FormEvent)=>{e.preventDefault();if(!isSupabaseConfigured){setMessage('Account access is not connected yet. Supabase environment variables and the database setup are required.');return;}setBusy(true);setMessage('');try{const result=mode==='login'?await supabase.auth.signInWithPassword({email,password}):await supabase.auth.signUp({email,password,options:{data:{role:'customer'}}});if(result.error)throw result.error;setMessage(mode==='login'?'Signed in successfully.':'Check your email to confirm your account.');if(mode==='login')navigate('/account');}catch(err){setMessage(err instanceof Error?err.message:'Authentication failed.');}finally{setBusy(false);}};
   return <main className="auth-wrap"><div className="auth-aside"><Brand/><span className="eyebrow">WELCOME TO MEDIGO</span><h1>Care that feels<br/><em>closer.</em></h1><p>Your neighbourhood pharmacy network, thoughtfully brought together.</p><div className="auth-aside-note"><ShieldCheck/> Your information stays protected by secure account access.</div></div><form className="auth-card" onSubmit={submit}><span className="eyebrow">{mode==='login'?'WELCOME BACK':'GET STARTED'}</span><h2>{mode==='login'?'Sign in to MediGo':'Create your account'}</h2><p>{mode==='login'?'Access your saved details and order updates.':'Create a customer account to get started.'}</p><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label><button className="button-primary full-width" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'} <ArrowRight size={17}/></button>{message&&<div className="form-message">{message}</div>}<div className="auth-switch">{mode==='login'?'New to MediGo?':'Already have an account?'} <Link to={mode==='login'?'/register':'/login'}>{mode==='login'?'Create account':'Sign in'}</Link></div><small className="auth-footnote">Pharmacy and administrator access is provisioned separately; it cannot be self-selected during registration.</small></form></main>;
+}
+
+function PharmacyApplicationForm({session}:{session:any}) {
+  const [businessName,setBusinessName]=useState('');
+  const [licenseNumber,setLicenseNumber]=useState('');
+  const [address,setAddress]=useState('');
+  const [city,setCity]=useState('');
+  const [state,setState]=useState('');
+  const [pincode,setPincode]=useState('');
+  const [phone,setPhone]=useState('');
+  const [file,setFile]=useState<File|null>(null);
+  const [application,setApplication]=useState<any>(null);
+  const [role,setRole]=useState<string|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+  useEffect(()=>{
+    if(!session||!isSupabaseConfigured){setLoading(false);return;}
+    let active=true;
+    const load=async()=>{
+      const [profileResult,applicationResult]=await Promise.all([
+        supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle(),
+        supabase.from('pharmacy_applications').select('id,status,review_reason,created_at').eq('applicant_id',session.user.id).order('created_at',{ascending:false}).limit(1).maybeSingle()
+      ]);
+      if(!active)return;
+      setRole(profileResult.data?.role??null);
+      setApplication(applicationResult.data??null);
+      if(applicationResult.error)setError('Your application status could not be loaded.');
+      setLoading(false);
+    };
+    void load();
+    return()=>{active=false;};
+  },[session]);
+  const submit=async(event:FormEvent)=>{
+    event.preventDefault();
+    if(!session){setError('Sign in before submitting a pharmacy application.');return;}
+    if(!file){setError('Upload a pharmacy licence document to continue.');return;}
+    if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)){setError('Upload a PDF, JPG, PNG or WebP licence document.');return;}
+    if(file.size>10*1024*1024){setError('The licence document must be 10 MB or smaller.');return;}
+    setBusy(true);setError('');setMessage('');
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const filePath=`${session.user.id}/${crypto.randomUUID()}-${safeName}`;
+    const upload=await supabase.storage.from('pharmacy-licenses').upload(filePath,file,{upsert:false,contentType:file.type});
+    if(upload.error){setError(upload.error.message);setBusy(false);return;}
+    const result=await supabase.from('pharmacy_applications').insert({
+      applicant_id:session.user.id,business_name:businessName.trim(),license_number:licenseNumber.trim(),
+      address:address.trim(),city:city.trim(),state:state.trim(),pincode:pincode.trim()||null,
+      contact_phone:phone.trim(),license_file_path:filePath,status:'pending'
+    }).select('id,status,review_reason,created_at').single();
+    if(result.error){
+      await supabase.storage.from('pharmacy-licenses').remove([filePath]);
+      setError(result.error.message);
+    }else{
+      setApplication(result.data);
+      setMessage('Your application has been submitted for independent licence review.');
+    }
+    setBusy(false);
+  };
+  if(!session)return <main className="page-wrap"><div className="empty-state"><Building2 size={34}/><h2>Partner with MediGo</h2><p>Create or sign in to a customer account first. Pharmacy privileges are granted only after licence review.</p><Link to="/login" className="button-primary">Sign in to continue</Link></div></main>;
+  if(loading)return <main className="page-wrap"><div className="empty-state">Checking partner application status…</div></main>;
+  if(role==='pharmacy')return <main className="page-wrap"><div className="workspace-pending"><ShieldCheck size={30}/><h2>Your pharmacy profile is active.</h2><p>Use the pharmacy workspace to manage verified inventory and incoming orders.</p><Link to="/pharmacy" className="button-primary">Open pharmacy workspace</Link></div></main>;
+  if(role==='admin')return <main className="page-wrap"><div className="workspace-pending"><ShieldCheck size={30}/><h2>Administrator account</h2><p>Pharmacy applications are managed in the admin workspace.</p><Link to="/admin" className="button-primary">Open admin workspace</Link></div></main>;
+  return <main className="page-wrap partner-application-page"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Pharmacy partners</span></div><div className="partner-application-intro"><span className="eyebrow">PHARMACY PARTNERS</span><h1>Bring your pharmacy closer to customers.</h1><p>Submit your pharmacy details and licence document. Our team must independently review the licence before any pharmacy account can accept orders.</p></div>
+    {application?.status==='pending'?<section className="workspace-pending application-status-card"><span className="verification-state pending">Under review</span><h2>Application received.</h2><p>We have your application. Pharmacy access, public listing and order handling remain disabled until verification is completed.</p><small>Submitted {new Date(application.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></section>:application?.status==='approved'?<section className="workspace-pending application-status-card"><span className="verification-state verified">Approved</span><h2>Pharmacy profile verified.</h2><Link to="/pharmacy" className="button-primary">Open pharmacy workspace</Link></section>:application?.status==='rejected'?<div className="workspace-alert">Previous application was not approved: {application.review_reason||'Please contact MediGo support before reapplying.'}</div>:null}
+    {!application||application.status==='rejected'?<form className="partner-application-form" onSubmit={submit}><div className="form-section-title"><Building2/><div><strong>Pharmacy details</strong><small>Enter details exactly as shown on your current licence.</small></div></div><div className="partner-form-grid"><label>Registered pharmacy name<input required maxLength={160} value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder="Business / pharmacy name"/></label><label>Drug licence number<input required maxLength={120} value={licenseNumber} onChange={e=>setLicenseNumber(e.target.value)} placeholder="Licence number"/></label><label className="partner-form-wide">Full business address<textarea required maxLength={300} rows={3} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Shop number, street and locality"/></label><label>City<input required maxLength={100} value={city} onChange={e=>setCity(e.target.value)} placeholder="City"/></label><label>State<input required maxLength={100} value={state} onChange={e=>setState(e.target.value)} placeholder="State"/></label><label>PIN code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={pincode} onChange={e=>setPincode(e.target.value)} placeholder="6-digit PIN code"/></label><label>Contact phone<input required type="tel" minLength={8} maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Pharmacy contact number"/></label></div><label className="license-upload"><span><FileText size={20}/><strong>Drug licence document</strong><small>PDF, JPG, PNG or WebP · up to 10 MB · private upload</small></span><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={e=>setFile(e.target.files?.[0]??null)}/>{file&&<small className="selected-file">{file.name}</small>}</label>{error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}<button className="button-primary" type="submit" disabled={busy}>{busy?'Submitting securely…':'Submit for licence review'} <ArrowRight size={17}/></button><p className="partner-privacy-note"><Lock size={14}/> Licence documents are stored in private storage and visible only to the applicant and authorized administrators.</p></form>:null}
+  </main>;
 }
 
 function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }) {
@@ -320,6 +387,7 @@ function AppFrame() {
     <Route path="/" element={<Home onAdd={addToCart} query={query} setQuery={setQuery} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
     <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
     <Route path="/saved" element={<SavedPage savedIds={savedIds} onAdd={addToCart} onToggleSaved={toggleSaved} products={products}/>}/>
+    <Route path="/partner/apply" element={<PharmacyApplicationForm session={session}/>}/>
     <Route path="/product/:id" element={<ProductDetails onAdd={addToCart} products={products}/>}/>
     <Route path="/cart" element={<CartPage cart={cart} setCart={setCart}/>}/>
     <Route path="/checkout" element={<Checkout/>}/>
