@@ -23,7 +23,7 @@ begin
   if has_column_privilege('authenticated','public.profiles','role','UPDATE')
   then raise exception 'Authenticated users can update their own role'; end if;
 
-  if has_function_privilege('anon','public.create_order(uuid,uuid,jsonb,uuid)','EXECUTE')
+  if has_function_privilege('anon','public.create_order(uuid,uuid,jsonb,uuid,text)','EXECUTE')
      or has_function_privilege('anon','public.review_prescription(uuid,text,text)','EXECUTE')
      or has_function_privilege('anon','public.update_order_status(uuid,text,text)','EXECUTE')
      or has_function_privilege('anon','public.handle_new_user()','EXECUTE')
