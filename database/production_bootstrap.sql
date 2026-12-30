@@ -402,6 +402,111 @@ $$;
 revoke all on function public.create_order(uuid, uuid, jsonb, uuid) from public, anon;
 grant execute on function public.create_order(uuid, uuid, jsonb, uuid) to authenticated;
 
+
+create or replace function public.review_prescription(
+  p_prescription_id uuid,
+  p_decision text,
+  p_rejection_reason text default null
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_order_id uuid;
+  v_pharmacy_id uuid;
+begin
+  if auth.uid() is null or p_decision not in ('verified','rejected') then
+    raise exception 'Invalid prescription review request';
+  end if;
+
+  select p.order_id, o.pharmacy_id
+    into v_order_id, v_pharmacy_id
+    from public.prescriptions p
+    join public.orders o on o.id = p.order_id
+    where p.id = p_prescription_id
+    for update of p, o;
+
+  if not found then raise exception 'Prescription not found'; end if;
+  if v_pharmacy_id <> auth.uid() and public.current_user_role() <> 'admin' then
+    raise exception 'Not authorized to review this prescription';
+  end if;
+  if p_decision = 'rejected' and coalesce(trim(p_rejection_reason),'') = '' then
+    raise exception 'A rejection reason is required';
+  end if;
+
+  update public.prescriptions
+    set status = p_decision,
+        rejection_reason = case when p_decision = 'rejected' then trim(p_rejection_reason) else null end,
+        reviewer_id = auth.uid(),
+        reviewed_at = now()
+    where id = p_prescription_id;
+
+  if p_decision = 'verified' then
+    update public.orders set status = 'prescription_verified', updated_at = now()
+      where id = v_order_id and status = 'prescription_required';
+    insert into public.order_events(order_id,status,actor_id,comment)
+      values(v_order_id,'prescription_verified',auth.uid(),'Prescription verified by pharmacy');
+  else
+    update public.orders set status = 'rejected', updated_at = now()
+      where id = v_order_id and status = 'prescription_required';
+    insert into public.order_events(order_id,status,actor_id,comment)
+      values(v_order_id,'rejected',auth.uid(),'Prescription rejected by pharmacy');
+  end if;
+end;
+$;
+
+create or replace function public.update_order_status(
+  p_order_id uuid,
+  p_next_status text,
+  p_comment text default null
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_order public.orders%rowtype;
+  v_allowed boolean := false;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+
+  select * into v_order from public.orders where id = p_order_id for update;
+  if not found then raise exception 'Order not found'; end if;
+
+  if v_order.pharmacy_id <> auth.uid() and public.current_user_role() <> 'admin' then
+    raise exception 'Not authorized to update this order';
+  end if;
+
+  if v_order.status = 'requested' then
+    v_allowed := p_next_status in ('pharmacy_accepted','rejected','cancelled');
+  elsif v_order.status = 'prescription_verified' then
+    v_allowed := p_next_status in ('pharmacy_accepted','cancelled');
+  elsif v_order.status = 'pharmacy_accepted' then
+    v_allowed := p_next_status in ('preparing','cancelled');
+  elsif v_order.status = 'preparing' then
+    v_allowed := p_next_status in ('ready_for_pickup','cancelled');
+  elsif v_order.status = 'ready_for_pickup' then
+    v_allowed := p_next_status in ('out_for_delivery','delivered','cancelled');
+  elsif v_order.status = 'out_for_delivery' then
+    v_allowed := p_next_status = 'delivered';
+  end if;
+
+  if not v_allowed then raise exception 'Invalid order status transition'; end if;
+
+  update public.orders set status = p_next_status, updated_at = now()
+    where id = p_order_id;
+  insert into public.order_events(order_id,status,actor_id,comment)
+    values(p_order_id,p_next_status,auth.uid(),nullif(trim(coalesce(p_comment,'')),''));
+end;
+$;
+
+revoke all on function public.review_prescription(uuid,text,text) from public, anon;
+revoke all on function public.update_order_status(uuid,text,text) from public, anon;
+grant execute on function public.review_prescription(uuid,text,text) to authenticated;
+grant execute on function public.update_order_status(uuid,text,text) to authenticated;
+revoke update on public.prescriptions from authenticated;
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('prescriptions','prescriptions',false,10485760,array['application/pdf','image/jpeg','image/png','image/webp'])
 on conflict (id) do nothing;
