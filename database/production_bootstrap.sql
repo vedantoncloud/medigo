@@ -411,7 +411,8 @@ create or replace function public.review_prescription(
 language plpgsql
 security definer
 set search_path = ''
-as $fn$\1
+as $fn$
+declare
   v_order_id uuid;
   v_pharmacy_id uuid;
 begin
