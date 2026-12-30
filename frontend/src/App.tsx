@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Activity, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Clock3,
-  Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
-  ShieldCheck, ShoppingBag, Sparkles, Stethoscope, Trash2, Truck, UserRound, X
+  Activity, ArrowRight, Building2, ChevronDown, ChevronRight, Clock3, FileText,
+  Bookmark, Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
+  Lock, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, X
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import './App.css';
@@ -35,35 +35,72 @@ const PRODUCTS: Product[] = [
 
 const categories = ['All items', 'Fever & pain', 'Wellness', 'Everyday care', 'Prescription'];
 
-function readCart(): CartLine[] {
+function readSavedIds(): string[] {
+  try { const raw = localStorage.getItem('medigo-saved-v1'); return raw ? JSON.parse(raw) as string[] : []; }
+  catch { return []; }
+}
+
+function parseCart(raw: string | null): CartLine[] {
+  if (!raw) return [];
   try {
-    const raw = localStorage.getItem('medigo-cart-v2');
-    return raw ? JSON.parse(raw) as CartLine[] : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((value): CartLine[] => {
+      if (!value || typeof value !== 'object') return [];
+      const item = value as Record<string, unknown>;
+      if (typeof item.id !== 'string' || !item.id.trim() || typeof item.name !== 'string' || !item.name.trim()) return [];
+      if (typeof item.brand !== 'string' || typeof item.strength !== 'string' || typeof item.category !== 'string') return [];
+      if (typeof item.prescription !== 'boolean' || typeof item.description !== 'string' || typeof item.art !== 'string') return [];
+      const quantity = Number(item.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) return [];
+      const price = item.price === null || item.price === undefined ? null : Number(item.price);
+      if (price !== null && (!Number.isFinite(price) || price < 0)) return [];
+      const safeUrl = (candidate: unknown) => {
+        if (typeof candidate !== 'string') return undefined;
+        try { const url = new URL(candidate); return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined; }
+        catch { return undefined; }
+      };
+      return [{
+        id: item.id, name: item.name, brand: item.brand, strength: item.strength,
+        category: item.category, prescription: item.prescription, description: item.description,
+        price, art: item.art, tag: typeof item.tag === 'string' ? item.tag : undefined,
+        imageUrl: safeUrl(item.imageUrl), imageSourceUrl: safeUrl(item.imageSourceUrl),
+        quantity: Math.min(50, quantity),
+      }];
+    });
   } catch { return []; }
+}
+
+function readCart(): CartLine[] {
+  try { return parseCart(localStorage.getItem('medigo-cart-v2')); }
+  catch { return []; }
 }
 
 function Brand() {
   return <Link to="/" className="brand" aria-label="MediGo home"><span className="brand-mark"><Plus size={19} strokeWidth={3} /></span><span>Medi<span>Go</span><small>CARE, CLOSER.</small></span></Link>;
 }
 
-function Header({ count, query, setQuery, signedIn }: { count: number; query: string; setQuery: (value: string) => void; signedIn: boolean }) {
+function Header({ count, savedCount, query, setQuery, signedIn }: { count: number; savedCount: number; query: string; setQuery: (value: string) => void; signedIn: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
+  useEffect(() => { const onShortcut = (event: KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); searchInputRef.current?.focus(); } }; window.addEventListener('keydown', onShortcut); return () => window.removeEventListener('keydown', onShortcut); }, []);
   return <header className="site-header">
     <div className="header-top"><div className="header-inner">
       <Brand />
       <div className="location-pill"><MapPin size={15} /><span>Service area</span><strong>Coming soon</strong><ChevronDown size={14} /></div>
       <form className="header-search" onSubmit={e => { e.preventDefault(); navigate('/catalog'); }}>
-        <Search size={18} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search medicines, brands and health essentials" aria-label="Search catalogue" /><kbd>⌘ K</kbd>
+        <Search size={18} /><input ref={searchInputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search medicines, brands and health essentials" aria-label="Search catalogue" /><kbd>⌘ K</kbd>
       </form>
       <div className="header-actions">
+        <Link className="saved-link" to="/saved" aria-label={`Saved items, ${savedCount}`}><Bookmark size={19}/><span>Saved</span>{savedCount > 0 && <b>{savedCount}</b>}</Link>
         <Link className="account-link" to={signedIn ? '/account' : '/login'}><UserRound size={19} /><span>{signedIn ? 'Account' : 'Sign in'}</span></Link>
         <Link className="cart-link" to="/cart" aria-label="Shopping cart"><ShoppingBag size={20} /><span>Cart</span>{count > 0 && <b>{count}</b>}</Link>
       </div>
       <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle navigation">{menuOpen ? <X /> : <Menu />}</button>
     </div></div>
     <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`}><div className="nav-inner">
-      <NavLink to="/catalog">Medicines</NavLink><a href="/catalog#wellness">Wellness</a><a href="/catalog#everyday">Personal care</a><a href="/catalog#prescription">Prescription medicines</a><a href="#how-it-works">How MediGo works</a>
+      <NavLink to="/catalog">Medicines</NavLink><Link to="/catalog?category=Wellness">Wellness</Link><Link to="/catalog?category=Everyday%20care">Personal care</Link><Link to="/catalog?category=Prescription">Prescription medicines</Link><Link to="/#how-it-works">How MediGo works</Link><Link to="/partner/apply">For pharmacies</Link>
       <span className="nav-spacer" /><span className="nav-promise"><ShieldCheck size={15} /> Pharmacy-led fulfilment</span>
     </div></nav>
   </header>;
@@ -78,13 +115,13 @@ function ProductArt({ product }: { product: Product }) {
   </div>;
 }
 
-function ProductCard({ product, onAdd }: { product: Product; onAdd: (product: Product) => void }) {
-  const [saved, setSaved] = useState(false);
+function ProductCard({ product, onAdd, savedIds, onToggleSaved }: { product: Product; onAdd: (product: Product) => void; savedIds: string[]; onToggleSaved: (id: string) => void }) {
+  const saved = savedIds.includes(product.id);
   return <article className="product-card">
-    <div className="product-card-top">{product.tag && <span className={`product-tag ${product.prescription ? 'tag-rx' : ''}`}>{product.tag}</span>}<button className={`wish-button ${saved ? 'saved' : ''}`} onClick={() => setSaved(value => !value)} aria-label={saved ? 'Remove from saved items' : 'Save item'} aria-pressed={saved}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button></div>
+    <div className="product-card-top">{product.tag && <span className={`product-tag ${product.prescription ? 'tag-rx' : ''}`}>{product.tag}</span>}<button className={`wish-button ${saved ? 'saved' : ''}`} onClick={() => onToggleSaved(product.id)} aria-label={saved ? 'Remove from saved items' : 'Save item'} aria-pressed={saved}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button></div>
     <Link to={`/product/${product.id}`} className="product-art-link"><ProductArt product={product} /></Link>
     <div className="product-info"><span className="product-brand">{product.brand}</span><Link to={`/product/${product.id}`} className="product-name">{product.name}</Link><span className="product-strength">{product.strength}</span>
-      <div className="product-bottom"><div><strong className="price-pending">Price on request</strong><small>Confirmed by pharmacy</small></div><button className="add-button" onClick={() => onAdd(product)} aria-label={`Add ${product.name} to cart`}><Plus size={18} /></button></div>
+      <div className="product-bottom"><div><strong className="price-pending">Price on request</strong><small>Confirmed by pharmacy</small></div><button className="add-button" onClick={() => onAdd(product)} aria-label={`Add ${product.name} to basket`}><Plus size={18} /></button></div>
       {product.prescription && <div className="rx-note"><ShieldCheck size={13} /> Prescription required</div>}
     </div>
   </article>;
@@ -94,22 +131,22 @@ function SectionHeading({ eyebrow, title, copy, link }: { eyebrow: string; title
   return <div className="section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{copy && <p>{copy}</p>}</div>{link && <Link to="/catalog" className="text-link">{link}<ArrowRight size={16} /></Link>}</div>;
 }
 
-function Home({ onAdd, query, setQuery }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void }) {
-  const featured = PRODUCTS.slice(0, 4);
+function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
+  const featured = products.slice(0, 4);
   return <main>
     <section className="hero-section"><div className="hero-grid">
-      <div className="hero-copy"><div className="hero-kicker"><span className="pulse-dot" /> YOUR NEIGHBOURHOOD HEALTH PARTNER</div>
+      <div className="hero-copy"><div className="hero-kicker"><span className="pulse-dot" /> EVERYDAY HEALTH ESSENTIALS, MADE CLEAR</div>
         <h1>Good health,<br /><em>closer to home.</em></h1>
         <p>Find everyday health essentials and connect with nearby pharmacies. A simpler way to manage your medicine needs.</p>
         <form className="hero-search" onSubmit={e => { e.preventDefault(); window.location.href = '/catalog'; }}><Search size={20} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by medicine or brand" /><button type="submit">Search <ArrowRight size={16} /></button></form>
         <div className="hero-proof"><span><ShieldCheck size={16} /> Pharmacy-led care</span><span><PackageCheck size={16} /> Clear order updates</span></div>
       </div>
-      <div className="hero-visual"><div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" /><div className="hero-sun" /><div className="hero-card hero-card-main"><div className="hero-card-icon"><Pill size={28} /></div><span>YOUR CARE, SIMPLIFIED</span><strong>Everyday essentials<br />in one place.</strong><div className="hero-card-pills"><i /><i /><i /><i /></div></div><div className="floating-card floating-top"><span className="floating-icon"><BadgeCheck size={17} /></span><div><strong>Pharmacy onboarding</strong><small>Verification before launch</small></div></div><div className="floating-card floating-bottom"><span className="floating-icon lime"><Truck size={18} /></span><div><strong>Local fulfilment</strong><small>Availability confirmed first</small></div></div><div className="hero-leaf leaf-one" /><div className="hero-leaf leaf-two" /></div>
+      <div className="hero-visual hero-product-scene"><div className="hero-product-glow" /><div className="hero-product-card hero-product-main"><img src="https://www.bbassets.com/media/uploads/p/l/1200006505-4_1-crocin-advance-500mg-tablet.jpg" alt="Crocin Advance product pack" loading="eager" decoding="async" /><div><span>EVERYDAY ESSENTIALS</span><strong>Care, thoughtfully curated.</strong></div></div><div className="hero-product-card hero-product-side"><img src="https://www.delmeds.com/cdn/shop/files/Evion_400_Vitamin_E_Capsule_New.jpg" alt="Evion 400 product pack" loading="lazy" decoding="async" /><div><span>WELLNESS</span><strong>Know what you choose.</strong></div></div><div className="hero-product-card hero-product-mini"><img src="https://cureka-static.s3.ap-south-1.amazonaws.com/Uploads/2024/12/32.jpg" alt="ORS sachet product pack" loading="lazy" decoding="async" /><div><span>DAILY CARE</span><strong>Simple essentials.</strong></div></div><div className="hero-product-note"><span><ShieldCheck size={17}/></span><div><strong>Pharmacy-led fulfilment</strong><small>Availability confirmed before ordering</small></div></div></div>
     </div></section>
-    <section className="benefit-strip"><div><ShieldCheck /><span><strong>Pharmacy-led</strong><small>Responsible medicine fulfilment</small></span></div><div><Clock3 /><span><strong>Clear updates</strong><small>Know what happens next</small></span></div><div><MapPin /><span><strong>Local network</strong><small>Nearby pharmacy discovery</small></span></div><div><Heart /><span><strong>Care-first</strong><small>Designed around your needs</small></span></div></section>
+    <section className="benefit-strip"><div><ShieldCheck /><span><strong>Pharmacy-led</strong><small>Responsible medicine fulfilment</small></span></div><div><Clock3 /><span><strong>Clear updates</strong><small>Know what happens next</small></span></div><div><MapPin /><span><strong>Local network</strong><small>Pharmacy onboarding in progress</small></span></div><div><Heart /><span><strong>Care-first</strong><small>Designed around your needs</small></span></div></section>
     <section className="content-section"><SectionHeading eyebrow="EXPLORE THE CATALOGUE" title="Everyday care, made simpler." copy="Browse a curated demo catalogue. Final price and availability are confirmed by the dispensing pharmacy." link="View all products" />
       <div className="category-row">{categories.slice(1).map((c,i)=><Link key={c} to="/catalog" className="category-chip"><span className={`category-icon ci-${i}`}>{i===0?<Activity size={18}/>:i===1?<Sparkles size={18}/>:i===2?<Heart size={18}/>:<ShieldCheck size={18}/>}</span>{c}<ChevronRight size={15}/></Link>)}</div>
-      <div className="product-grid">{featured.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd}/>)}</div>
+      <div className="product-grid">{featured.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div>
     </section>
     <section className="how-section" id="how-it-works"><div className="how-intro"><span className="eyebrow">HOW MEDIGO WORKS</span><h2>From search to support,<br /><em>without the guesswork.</em></h2><p>We help you discover local pharmacy options and keep each step clear. No unverified stock promises.</p></div><div className="how-steps"><div><b>01</b><span className="step-icon"><Search /></span><h3>Find what you need</h3><p>Search the catalogue and review product details.</p></div><div><b>02</b><span className="step-icon"><StoreIcon /></span><h3>Confirm with a pharmacy</h3><p>Price, stock and prescription requirements are checked.</p></div><div><b>03</b><span className="step-icon"><PackageCheck /></span><h3>Follow your order</h3><p>Receive clear updates after an order is accepted.</p></div></div></section>
     <section className="care-banner"><div><span className="eyebrow">A BETTER WAY TO STAY ON TOP OF CARE</span><h2>Small steps. Better care.</h2><p>Explore the catalogue and connect with a pharmacy when you are ready.</p><Link to="/catalog" className="button-primary">Explore catalogue <ArrowRight size={17}/></Link></div><div className="care-illustration"><div className="care-circle"><Heart size={46}/></div><span className="care-spark spark-a">✳</span><span className="care-spark spark-b">✦</span></div></section>
@@ -118,69 +155,341 @@ function Home({ onAdd, query, setQuery }: { onAdd: (p: Product) => void; query: 
 
 function StoreIcon() { return <Pill />; }
 
-function Catalog({ onAdd, query }: { onAdd: (p: Product) => void; query: string }) {
-  const [category, setCategory] = useState('All items');
+function Catalog({ onAdd, query, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
+  const [searchParams] = useSearchParams();
+  const [category, setCategory] = useState(searchParams.get('category') || 'All items');
+  useEffect(() => { const requested = searchParams.get('category'); setCategory(categories.includes(requested || '') ? requested || 'All items' : 'All items'); }, [searchParams]);
   const [rxOnly, setRxOnly] = useState(false);
-  const filtered = useMemo(() => PRODUCTS.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (p.name + p.brand + p.category + p.strength).toLowerCase().includes(query.toLowerCase())), [category, rxOnly, query]);
-  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Browse products. Pharmacy confirms the final price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>demo listings</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> listings</span><span className="demo-label"><span/> Demo catalogue · not live stock</span></div>{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);}}>Clear filters</button></div>}</div></div></main>;
+  const filtered = useMemo(() => products.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (p.name + p.brand + p.category + p.strength).toLowerCase().includes(query.toLowerCase())), [category, rxOnly, query, products]);
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Browse products. Pharmacy confirms the final price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>catalogue items</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> listings</span><span className="demo-label"><span/> Pharmacy stock · not live</span></div>{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);}}>Clear filters</button></div>}</div></div></main>;
 }
 
-function ProductDetails({ onAdd }: { onAdd: (p: Product) => void }) {
+function ProductDetails({ onAdd, products }: { onAdd: (p: Product) => void; products: Product[] }) {
   const { id } = useParams();
-  const product = PRODUCTS.find(p=>p.id===id);
+  const product = products.find(p=>p.id===id);
   if (!product) return <main className="page-wrap empty-state"><h2>Product not found</h2><Link to="/catalog">Back to catalogue</Link></main>;
-  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/catalog">Catalogue</Link><ChevronRight size={14}/><span>{product.name}</span></div><div className="detail-layout"><div className="detail-art"><ProductArt product={product}/></div><div className="detail-copy"><span className="eyebrow">{product.category.toUpperCase()}</span><h1>{product.name}</h1><p className="detail-brand">{product.brand} · {product.strength}</p><div className="detail-price">Price confirmed by pharmacy<small>Final price and stock are not live-verified in this demo catalogue.</small></div>{product.prescription&&<div className="prescription-alert"><ShieldCheck/><span><strong>Prescription required</strong><small>A valid prescription must be reviewed by a registered pharmacist before dispensing.</small></span></div>}<p className="detail-description">{product.description}</p><button className="button-primary" onClick={()=>onAdd(product)}>Add to cart <Plus size={18}/></button><div className="detail-assurance"><ShieldCheck size={17}/> No medicine is dispensed without pharmacy confirmation.</div>{product.imageSourceUrl&&<a className="image-source-link" href={product.imageSourceUrl} target="_blank" rel="noreferrer">View product image reference ↗</a>}</div></div></main>;
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/catalog">Catalogue</Link><ChevronRight size={14}/><span>{product.name}</span></div><div className="detail-layout"><div className="detail-art"><ProductArt product={product}/></div><div className="detail-copy"><span className="eyebrow">{product.category.toUpperCase()}</span><h1>{product.name}</h1><p className="detail-brand">{product.brand} · {product.strength}</p><div className="detail-price">Price confirmed by pharmacy<small>Final price and stock are not live-verified in this demo catalogue.</small></div>{product.prescription&&<div className="prescription-alert"><ShieldCheck/><span><strong>Prescription required</strong><small>A valid prescription must be reviewed by a registered pharmacist before dispensing.</small></span></div>}<p className="detail-description">{product.description}</p><button className="button-primary" onClick={()=>onAdd(product)}>Add to basket <Plus size={18}/></button><div className="detail-assurance"><ShieldCheck size={17}/> No medicine is dispensed without pharmacy confirmation.</div>{product.imageSourceUrl&&<a className="image-source-link" href={product.imageSourceUrl} target="_blank" rel="noreferrer">View product image reference ↗</a>}</div></div></main>;
+}
+
+function SavedPage({ savedIds, onAdd, onToggleSaved, products }: { savedIds: string[]; onAdd: (p: Product) => void; onToggleSaved: (id: string) => void; products: Product[] }) {
+  const saved = products.filter(product => savedIds.includes(product.id));
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Saved items</span></div><div className="catalog-head"><div><span className="eyebrow">YOUR SHORTLIST</span><h1>Saved for later.</h1><p>Keep the products you want to review in one place.</p></div><div className="catalog-count">{saved.length}<span>saved items</span></div></div>{saved.length ? <div className="product-grid">{saved.map(product => <ProductCard key={product.id} product={product} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Bookmark size={30}/><h2>No saved items yet.</h2><p>Tap the bookmark on any product to save it here.</p><Link to="/catalog" className="button-primary">Explore catalogue <ArrowRight size={17}/></Link></div>}</main>;
 }
 
 function CartPage({ cart, setCart }: { cart: CartLine[]; setCart: (items: CartLine[])=>void }) {
   const navigate = useNavigate();
   const total = cart.reduce((n,item)=>n+item.quantity,0);
-  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Your cart</span></div><div className="cart-head"><div><span className="eyebrow">YOUR SELECTION</span><h1>Your care basket.</h1><p>{total} {total===1?'item':'items'} saved for review</p></div></div>{cart.length===0?<div className="empty-state"><ShoppingBag size={34}/><h2>Your basket is waiting.</h2><p>Explore the catalogue and add the items you need.</p><Link to="/catalog" className="button-primary">Browse catalogue <ArrowRight size={17}/></Link></div>:<div className="cart-layout"><div className="cart-items">{cart.map(item=><article className="cart-item" key={item.id}><ProductArt product={item}/><div className="cart-item-copy"><span>{item.brand}</span><strong>{item.name}</strong><small>{item.strength}</small>{item.prescription&&<em>Prescription required</em>}</div><div className="quantity-control"><button onClick={()=>setCart(cart.map(x=>x.id===item.id?{...x,quantity:Math.max(1,x.quantity-1)}:x))}><Minus size={14}/></button><b>{item.quantity}</b><button onClick={()=>setCart(cart.map(x=>x.id===item.id?{...x,quantity:x.quantity+1}:x))}><Plus size={14}/></button></div><button className="remove-button" onClick={()=>setCart(cart.filter(x=>x.id!==item.id))} aria-label="Remove item"><Trash2 size={17}/></button></article>)}</div><aside className="cart-summary"><h3>Order summary</h3><div className="summary-row"><span>Items</span><strong>{total}</strong></div><div className="summary-row"><span>Product prices</span><strong>To be confirmed</strong></div><div className="summary-row"><span>Delivery</span><strong>To be confirmed</strong></div><div className="summary-total"><span>Estimated total</span><strong>Confirmed by pharmacy</strong></div><p>We do not display unverified medicine prices or delivery charges.</p><button className="button-primary full-width" onClick={()=>navigate('/checkout')}>Continue <ArrowRight size={17}/></button><Link to="/catalog" className="continue-link">Continue shopping</Link></aside></div>}</main>;
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Your cart</span></div><div className="cart-head"><div><span className="eyebrow">YOUR SELECTION</span><h1>Your care basket.</h1><p>{total} {total===1?'item':'items'} saved for review</p></div></div>{cart.length===0?<div className="empty-state"><ShoppingBag size={34}/><h2>Your basket is waiting.</h2><p>Explore the catalogue and add the items you need.</p><Link to="/catalog" className="button-primary">Browse catalogue <ArrowRight size={17}/></Link></div>:<div className="cart-layout"><div className="cart-items">{cart.map(item=><article className="cart-item" key={item.id}><ProductArt product={item}/><div className="cart-item-copy"><span>{item.brand}</span><strong>{item.name}</strong><small>{item.strength}</small>{item.prescription&&<em>Prescription required</em>}</div><div className="quantity-control"><button onClick={()=>setCart(cart.map(x=>x.id===item.id?{...x,quantity:Math.max(1,x.quantity-1)}:x))}><Minus size={14}/></button><b>{item.quantity}</b><button disabled={item.quantity>=50} title={item.quantity>=50?'Maximum 50 units per item':'Increase quantity'} onClick={()=>setCart(cart.map(x=>x.id===item.id?{...x,quantity:Math.min(50,x.quantity+1)}:x))}><Plus size={14}/></button></div><button className="remove-button" onClick={()=>setCart(cart.filter(x=>x.id!==item.id))} aria-label="Remove item"><Trash2 size={17}/></button></article>)}</div><aside className="cart-summary"><h3>Order summary</h3><div className="summary-row"><span>Items</span><strong>{total}</strong></div><div className="summary-row"><span>Product prices</span><strong>To be confirmed</strong></div><div className="summary-row"><span>Delivery</span><strong>To be confirmed</strong></div><div className="summary-total"><span>Estimated total</span><strong>Confirmed by pharmacy</strong></div><p>We do not display unverified medicine prices or delivery charges.</p><button className="button-primary full-width" onClick={()=>navigate('/checkout')}>Continue <ArrowRight size={17}/></button><Link to="/catalog" className="continue-link">Continue shopping</Link></aside></div>}</main>;
 }
 
-function Checkout() {
-  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/cart">Cart</Link><ChevronRight size={14}/><span>Checkout</span></div><div className="checkout-panel"><div className="checkout-icon"><ShieldCheck size={30}/></div><span className="eyebrow">SAFE CHECKOUT</span><h1>One more step to care.</h1><p>Online order placement is not enabled yet. The database foundation is in place, but live order placement is still disabled until verified pharmacy accounts, inventory, prescription review and payment/delivery workflows are connected and tested. No order will be shown as placed until that flow is genuinely operational.</p><div className="setup-callout"><strong>What needs to be connected first</strong><ul><li>Verified pharmacy and live inventory records</li><li>Database order engine and access policies</li><li>Private prescription storage, where required</li></ul></div><Link to="/catalog" className="button-primary">Back to catalogue <ArrowRight size={17}/></Link></div></main>;
+function Checkout({ cart }: { cart: CartLine[] }) {
+  const totalUnits = cart.reduce((sum,item)=>sum+item.quantity,0);
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/cart">Cart</Link><ChevronRight size={14}/><span>Checkout</span></div><div className="checkout-panel"><div className="checkout-icon"><ShieldCheck size={30}/></div><span className="eyebrow">ORDER REVIEW · PRE-LAUNCH</span><h1>{cart.length ? 'Your selection, clearly laid out.' : 'Your basket is empty.'}</h1>{cart.length ? <><p>Review the items you selected. This is a preparation screen only; it does not collect payment, submit an order or reserve pharmacy stock.</p><div className="setup-callout"><strong>Basket summary · {totalUnits} {totalUnits===1?'unit':'units'}</strong><ul>{cart.map(item=><li key={item.id}>{item.name} × {item.quantity}{item.prescription?' — valid prescription required':''}</li>)}</ul><p>Medicine prices, stock, delivery charges and final substitutions must be confirmed by a participating pharmacy before an order can be placed.</p></div>{cart.some(item=>item.prescription)&&<div className="setup-callout"><strong>Prescription items in your basket</strong><p>A valid prescription will be required for {cart.filter(item=>item.prescription).map(item=>item.name).join(', ')}. Secure document upload and pharmacist review must be completed before dispensing. Do not send prescriptions through ordinary email or chat.</p></div>}</> : <p>Add items from the catalogue before reviewing a basket.</p>}<div className="setup-callout"><strong>Why ordering is not enabled yet</strong><ul><li>Real pharmacy partners with independently verified licences</li><li>Live stock and pharmacy-confirmed prices</li><li>Secure prescription upload and pharmacist review</li><li>Payment and delivery partner integrations</li><li>End-to-end testing, privacy and regulatory review</li></ul></div><div className="checkout-actions">{cart.length>0&&<Link to="/cart" className="continue-link">Return to basket</Link>}<Link to="/catalog" className="button-primary">{cart.length?'Continue browsing':'Explore catalogue'} <ArrowRight size={17}/></Link></div></div></main>;
 }
 
 function AuthPage({ mode }: { mode: 'login'|'register' }) {
   const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [busy,setBusy]=useState(false); const [message,setMessage]=useState('');
   const navigate=useNavigate();
   const submit=async(e:FormEvent)=>{e.preventDefault();if(!isSupabaseConfigured){setMessage('Account access is not connected yet. Supabase environment variables and the database setup are required.');return;}setBusy(true);setMessage('');try{const result=mode==='login'?await supabase.auth.signInWithPassword({email,password}):await supabase.auth.signUp({email,password,options:{data:{role:'customer'}}});if(result.error)throw result.error;setMessage(mode==='login'?'Signed in successfully.':'Check your email to confirm your account.');if(mode==='login')navigate('/account');}catch(err){setMessage(err instanceof Error?err.message:'Authentication failed.');}finally{setBusy(false);}};
-  return <main className="auth-wrap"><div className="auth-aside"><Brand/><span className="eyebrow">WELCOME TO MEDIGO</span><h1>Care that feels<br/><em>closer.</em></h1><p>Your neighbourhood pharmacy network, thoughtfully brought together.</p><div className="auth-aside-note"><ShieldCheck/> Your information stays protected by secure account access.</div></div><form className="auth-card" onSubmit={submit}><span className="eyebrow">{mode==='login'?'WELCOME BACK':'GET STARTED'}</span><h2>{mode==='login'?'Sign in to MediGo':'Create your account'}</h2><p>{mode==='login'?'Access your saved details and order updates.':'Create a customer account to get started.'}</p><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label><button className="button-primary full-width" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'} <ArrowRight size={17}/></button>{message&&<div className="form-message">{message}</div>}<div className="auth-switch">{mode==='login'?'New to MediGo?':'Already have an account?'} <Link to={mode==='login'?'/register':'/login'}>{mode==='login'?'Create account':'Sign in'}</Link></div><small className="auth-footnote">Pharmacy and administrator access is provisioned separately; it cannot be self-selected during registration.</small></form></main>;
+  return <main className="auth-wrap"><div className="auth-aside"><Brand/><span className="eyebrow">WELCOME TO MEDIGO</span><h1>Care that feels<br/><em>closer.</em></h1><p>Everyday healthcare essentials, thoughtfully brought together.</p><div className="auth-aside-note"><ShieldCheck/> Your information stays protected by secure account access.</div></div><form className="auth-card" onSubmit={submit}><span className="eyebrow">{mode==='login'?'WELCOME BACK':'GET STARTED'}</span><h2>{mode==='login'?'Sign in to MediGo':'Create your account'}</h2><p>{mode==='login'?'Access your saved details and order updates.':'Create a customer account to get started.'}</p><label>Email address<input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={8} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label><button className="button-primary full-width" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create account'} <ArrowRight size={17}/></button>{message&&<div className="form-message">{message}</div>}<div className="auth-switch">{mode==='login'?'New to MediGo?':'Already have an account?'} <Link to={mode==='login'?'/register':'/login'}>{mode==='login'?'Create account':'Sign in'}</Link></div><small className="auth-footnote">Pharmacy and administrator access is provisioned separately; it cannot be self-selected during registration.</small></form></main>;
+}
+
+function PharmacyApplicationForm({session}:{session:any}) {
+  const [businessName,setBusinessName]=useState('');
+  const [licenseNumber,setLicenseNumber]=useState('');
+  const [address,setAddress]=useState('');
+  const [city,setCity]=useState('');
+  const [state,setState]=useState('');
+  const [pincode,setPincode]=useState('');
+  const [phone,setPhone]=useState('');
+  const [file,setFile]=useState<File|null>(null);
+  const [application,setApplication]=useState<any>(null);
+  const [role,setRole]=useState<string|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+  useEffect(()=>{
+    if(!session||!isSupabaseConfigured){setLoading(false);return;}
+    let active=true;
+    const load=async()=>{
+      const [profileResult,applicationResult]=await Promise.all([
+        supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle(),
+        supabase.from('pharmacy_applications').select('id,status,review_reason,created_at').eq('applicant_id',session.user.id).order('created_at',{ascending:false}).limit(1).maybeSingle()
+      ]);
+      if(!active)return;
+      setRole(profileResult.data?.role??null);
+      setApplication(applicationResult.data??null);
+      if(applicationResult.error)setError('Your application status could not be loaded.');
+      setLoading(false);
+    };
+    void load();
+    return()=>{active=false;};
+  },[session]);
+  const submit=async(event:FormEvent)=>{
+    event.preventDefault();
+    if(!session){setError('Sign in before submitting a pharmacy application.');return;}
+    if(!file){setError('Upload a pharmacy licence document to continue.');return;}
+    if(!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type)){setError('Upload a PDF, JPG, PNG or WebP licence document.');return;}
+    if(file.size>10*1024*1024){setError('The licence document must be 10 MB or smaller.');return;}
+    setBusy(true);setError('');setMessage('');
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+    const filePath=`${session.user.id}/${crypto.randomUUID()}-${safeName}`;
+    const upload=await supabase.storage.from('pharmacy-licenses').upload(filePath,file,{upsert:false,contentType:file.type});
+    if(upload.error){setError(upload.error.message);setBusy(false);return;}
+    const result=await supabase.from('pharmacy_applications').insert({
+      applicant_id:session.user.id,business_name:businessName.trim(),license_number:licenseNumber.trim(),
+      address:address.trim(),city:city.trim(),state:state.trim(),pincode:pincode.trim()||null,
+      contact_phone:phone.trim(),license_file_path:filePath,status:'pending'
+    }).select('id,status,review_reason,created_at').single();
+    if(result.error){
+      await supabase.storage.from('pharmacy-licenses').remove([filePath]);
+      setError(result.error.message);
+    }else{
+      setApplication(result.data);
+      setMessage('Your application has been submitted for independent licence review.');
+    }
+    setBusy(false);
+  };
+  if(!session)return <main className="page-wrap"><div className="empty-state"><Building2 size={34}/><h2>Partner with MediGo</h2><p>Create or sign in to a customer account first. Pharmacy privileges are granted only after licence review.</p><Link to="/login" className="button-primary">Sign in to continue</Link></div></main>;
+  if(loading)return <main className="page-wrap"><div className="empty-state">Checking partner application status…</div></main>;
+  if(role==='pharmacy')return <main className="page-wrap"><div className="workspace-pending"><ShieldCheck size={30}/><h2>Your pharmacy profile is active.</h2><p>Use the pharmacy workspace to manage verified inventory and incoming orders.</p><Link to="/pharmacy" className="button-primary">Open pharmacy workspace</Link></div></main>;
+  if(role==='admin')return <main className="page-wrap"><div className="workspace-pending"><ShieldCheck size={30}/><h2>Administrator account</h2><p>Pharmacy applications are managed in the admin workspace.</p><Link to="/admin" className="button-primary">Open admin workspace</Link></div></main>;
+  return <main className="page-wrap partner-application-page"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Pharmacy partners</span></div><div className="partner-application-intro"><span className="eyebrow">PHARMACY PARTNERS</span><h1>Bring your pharmacy closer to customers.</h1><p>Submit your pharmacy details and licence document. Our team must independently review the licence before any pharmacy account can accept orders.</p></div>
+    {application?.status==='pending'?<section className="workspace-pending application-status-card"><span className="verification-state pending">Under review</span><h2>Application received.</h2><p>We have your application. Pharmacy access, public listing and order handling remain disabled until verification is completed.</p><small>Submitted {new Date(application.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></section>:application?.status==='approved'?<section className="workspace-pending application-status-card"><span className="verification-state verified">Approved</span><h2>Pharmacy profile verified.</h2><Link to="/pharmacy" className="button-primary">Open pharmacy workspace</Link></section>:application?.status==='rejected'?<div className="workspace-alert">Previous application was not approved: {application.review_reason||'Please contact MediGo support before reapplying.'}</div>:null}
+    {!application||application.status==='rejected'?<form className="partner-application-form" onSubmit={submit}><div className="form-section-title"><Building2/><div><strong>Pharmacy details</strong><small>Enter details exactly as shown on your current licence.</small></div></div><div className="partner-form-grid"><label>Registered pharmacy name<input required maxLength={160} value={businessName} onChange={e=>setBusinessName(e.target.value)} placeholder="Business / pharmacy name"/></label><label>Drug licence number<input required maxLength={120} value={licenseNumber} onChange={e=>setLicenseNumber(e.target.value)} placeholder="Licence number"/></label><label className="partner-form-wide">Full business address<textarea required maxLength={300} rows={3} value={address} onChange={e=>setAddress(e.target.value)} placeholder="Shop number, street and locality"/></label><label>City<input required maxLength={100} value={city} onChange={e=>setCity(e.target.value)} placeholder="City"/></label><label>State<input required maxLength={100} value={state} onChange={e=>setState(e.target.value)} placeholder="State"/></label><label>PIN code<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={pincode} onChange={e=>setPincode(e.target.value)} placeholder="6-digit PIN code"/></label><label>Contact phone<input required type="tel" minLength={8} maxLength={20} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Pharmacy contact number"/></label></div><label className="license-upload"><span><FileText size={20}/><strong>Drug licence document</strong><small>PDF, JPG, PNG or WebP · up to 10 MB · private upload</small></span><input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" onChange={e=>setFile(e.target.files?.[0]??null)}/>{file&&<small className="selected-file">{file.name}</small>}</label>{error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}<button className="button-primary" type="submit" disabled={busy}>{busy?'Submitting securely…':'Submit for licence review'} <ArrowRight size={17}/></button><p className="partner-privacy-note"><Lock size={14}/> Licence documents are stored in private storage and visible only to the applicant and authorized administrators.</p></form>:null}
+  </main>;
+}
+
+function MedicineCatalogManager({items,onChange}:{items:any[];onChange:(items:any[])=>void}) {
+  const [name,setName]=useState('');
+  const [brand,setBrand]=useState('');
+  const [genericName,setGenericName]=useState('');
+  const [strength,setStrength]=useState('');
+  const [dosageForm,setDosageForm]=useState('');
+  const [packSize,setPackSize]=useState('');
+  const [category,setCategory]=useState('Everyday care');
+  const [description,setDescription]=useState('');
+  const [requiresPrescription,setRequiresPrescription]=useState(false);
+  const [imageUrl,setImageUrl]=useState('');
+  const [imageSourceUrl,setImageSourceUrl]=useState('');
+  const [productSourceUrl,setProductSourceUrl]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [message,setMessage]=useState('');
+  const save=async(event:FormEvent)=>{
+    event.preventDefault();
+    const validUrl=(value:string)=>/^https?:\/\/\S+$/i.test(value.trim());
+    if(!validUrl(productSourceUrl)|| (imageUrl.trim()&&(!validUrl(imageUrl)||!validUrl(imageSourceUrl)))){setError('Add a valid product source URL; image URLs also need a source reference.');return;}
+    setBusy(true);setError('');setMessage('');
+    const {data,error}=await supabase.from('medicines').insert({
+      name:name.trim(),brand:brand.trim()||null,generic_name:genericName.trim()||null,
+      strength:strength.trim()||null,dosage_form:dosageForm.trim()||null,pack_size:packSize.trim()||null,
+      category,description:description.trim(),requires_prescription:requiresPrescription,
+      image_url:imageUrl.trim()||null,image_source_url:imageSourceUrl.trim()||null,
+      product_source_url:productSourceUrl.trim(),price:null,mrp:null,price_source_url:null,
+      price_verified_at:null,is_active:true
+    }).select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,is_active').single();
+    if(error)setError(error.message);
+    else{onChange([...items,data].sort((a,b)=>a.name.localeCompare(b.name)));setName('');setBrand('');setGenericName('');setStrength('');setDosageForm('');setPackSize('');setDescription('');setRequiresPrescription(false);setImageUrl('');setImageSourceUrl('');setProductSourceUrl('');setMessage('Medicine added to the active catalogue. Pharmacy-specific pricing remains unset.');}
+    setBusy(false);
+  };
+  const toggleActive=async(item:any)=>{
+    setBusy(true);setError('');const {data,error}=await supabase.from('medicines').update({is_active:!item.is_active}).eq('id',item.id).select('id,is_active').single();
+    if(error)setError(error.message);else onChange(items.map(row=>row.id===item.id?{...row,is_active:data.is_active}:row));
+    setBusy(false);
+  };
+  return <section className="workspace-pending orders-panel medicine-manager"><div className="orders-panel-head"><div><span className="eyebrow">CATALOGUE GOVERNANCE</span><h2>Medicine catalogue</h2></div><span className="live-pill"><i/> Admin only</span></div><form className="medicine-admin-form" onSubmit={save}><label>Product name<input required maxLength={160} value={name} onChange={e=>setName(e.target.value)} placeholder="Medicine / product name"/></label><label>Brand<input value={brand} onChange={e=>setBrand(e.target.value)} placeholder="Brand"/></label><label>Generic name<input value={genericName} onChange={e=>setGenericName(e.target.value)} placeholder="Generic name"/></label><label>Strength<input value={strength} onChange={e=>setStrength(e.target.value)} placeholder="e.g. 500 mg"/></label><label>Dosage form<input value={dosageForm} onChange={e=>setDosageForm(e.target.value)} placeholder="Tablet, capsule…"/></label><label>Pack size<input value={packSize} onChange={e=>setPackSize(e.target.value)} placeholder="e.g. 10 tablets"/></label><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.filter(item=>item!=='All items').map(item=><option key={item}>{item}</option>)}</select></label><label className="medicine-admin-wide">Product description<textarea required rows={2} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Verified product facts only; no treatment claims."/></label><label className="medicine-admin-wide">Product source URL<input required type="url" value={productSourceUrl} onChange={e=>setProductSourceUrl(e.target.value)} placeholder="https://manufacturer-or-authorized-listing.in"/></label><label>Image URL (optional)<input type="url" value={imageUrl} onChange={e=>setImageUrl(e.target.value)} placeholder="https://…"/></label><label>Image source URL<input type="url" value={imageSourceUrl} onChange={e=>setImageSourceUrl(e.target.value)} placeholder="https://…"/></label><label className="medicine-rx-check"><input type="checkbox" checked={requiresPrescription} onChange={e=>setRequiresPrescription(e.target.checked)}/> Prescription required</label><button className="button-primary" disabled={busy} type="submit">{busy?'Saving…':'Add verified catalogue record'}</button></form>{error&&<p className="form-error" role="alert">{error}</p>}{message&&<p className="form-success" role="status">{message}</p>}<div className="medicine-admin-list">{items.length===0?<p>No medicine records yet. Add verified product facts before pharmacy inventory can be listed.</p>:items.map(item=><article className="medicine-admin-row" key={item.id}><div><strong>{item.name}</strong><small>{item.brand||'Unbranded'} · {item.strength||'Strength not listed'} · {item.category}</small></div><span className={item.is_active?'verification-state verified':'verification-state pending'}>{item.is_active?'Active':'Inactive'}</span><button className="button-secondary" disabled={busy} onClick={()=>void toggleActive(item)}>{item.is_active?'Deactivate':'Activate'}</button></article>)}</div><p className="admin-review-note">Catalogue records contain product facts only. Do not add unverified prices, medical claims or images without usage rights. Pharmacy-specific prices are entered by each verified pharmacy.</p></section>;
 }
 
 function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }) {
-  const [role,setRole]=useState<string|null>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState('');
-  useEffect(()=>{let active=true;const check=async()=>{if(!session){setLoading(false);return;}if(!isSupabaseConfigured){setLoading(false);return;}const {data,error}=await supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle();if(!active)return;if(error)setError('The MediGo profile schema is not available yet.');else setRole(data?.role??null);setLoading(false);};void check();return()=>{active=false;};},[session]);
+  const [role,setRole]=useState<string|null>(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  const [workspaceLoading,setWorkspaceLoading]=useState(false);
+  const [workspaceError,setWorkspaceError]=useState('');
+  const [orders,setOrders]=useState<any[]>([]);
+  const [inventory,setInventory]=useState<any[]>([]);
+  const [medicineOptions,setMedicineOptions]=useState<any[]>([]);
+  const [inventoryMedicineId,setInventoryMedicineId]=useState('');
+  const [inventoryStock,setInventoryStock]=useState('0');
+  const [inventoryPrice,setInventoryPrice]=useState('');
+  const [inventoryMrp,setInventoryMrp]=useState('');
+  const [inventorySource,setInventorySource]=useState('');
+  const [inventoryBusy,setInventoryBusy]=useState(false);
+  const [inventoryMessage,setInventoryMessage]=useState('');
+  const [prescriptions,setPrescriptions]=useState<any[]>([]);
+  const [rejectionReasons,setRejectionReasons]=useState<Record<string,string>>({});
+  const [pharmacy,setPharmacy]=useState<any>(null);
+  const [pharmacies,setPharmacies]=useState<any[]>([]);
+  const [medicineRecords,setMedicineRecords]=useState<any[]>([]);
+  const [applications,setApplications]=useState<any[]>([]);
+  const [applicationReasons,setApplicationReasons]=useState<Record<string,string>>({});
+  const [adminStats,setAdminStats]=useState({orders:0,pharmacies:0,medicines:0});
+  const [actionBusy,setActionBusy]=useState<string|null>(null);
+
+  useEffect(()=>{
+    let active=true;
+    const check=async()=>{
+      if(!session){setLoading(false);return;}
+      if(!isSupabaseConfigured){setLoading(false);return;}
+      const {data,error}=await supabase.from('profiles').select('role').eq('id',session.user.id).maybeSingle();
+      if(!active)return;
+      if(error)setError('The MediGo profile schema is not available yet.');
+      else setRole(data?.role??null);
+      setLoading(false);
+    };
+    void check();
+    return()=>{active=false;};
+  },[session]);
+
+  useEffect(()=>{
+    if(!session||!isSupabaseConfigured||!role||(role!==kind&&role!=='admin'))return;
+    let active=true;
+    const load=async()=>{
+      setWorkspaceLoading(true);
+      setWorkspaceError('');
+      if(kind==='pharmacy'){
+        const [profileResult,ordersResult,inventoryResult,medicineResult]=await Promise.all([
+          supabase.from('pharmacies').select('name,city,is_verified,is_open').eq('id',session.user.id).maybeSingle(),
+          supabase.from('orders').select('id,status,total_amount,created_at').eq('pharmacy_id',session.user.id).order('created_at',{ascending:false}).limit(30),
+          supabase.from('pharmacy_inventory').select('medicine_id,stock_quantity,is_available,price,mrp,price_verified_at,price_source_url,medicine:medicines(name,brand,strength)').eq('pharmacy_id',session.user.id).order('updated_at',{ascending:false}),
+          supabase.from('medicines').select('id,name,brand,strength,requires_prescription').eq('is_active',true).order('name')
+        ]);
+        if(!active)return;
+        if(profileResult.error||ordersResult.error||inventoryResult.error||medicineResult.error)setWorkspaceError('Pharmacy operations data could not be loaded.');
+        let prescriptionRows:any[]=[];
+        if(ordersResult.data?.length){const {data,error}=await supabase.from('prescriptions').select('id,order_id,file_path,status,created_at').in('order_id',ordersResult.data.map(order=>order.id));if(error)setWorkspaceError('Prescription review data could not be loaded.');else prescriptionRows=data??[];}
+        if(!active)return;
+        setPharmacy(profileResult.data??null);
+        setOrders(ordersResult.data??[]);
+        setInventory(inventoryResult.data??[]);
+        setMedicineOptions(medicineResult.data??[]);
+        setPrescriptions(prescriptionRows);
+      }else{
+        const [ordersResult,pharmaciesResult,medicinesResult,applicationsResult]=await Promise.all([
+          supabase.from('orders').select('id',{count:'exact',head:true}),
+          supabase.from('pharmacies').select('id,name,city,is_verified,is_open,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(12),
+          supabase.from('medicines').select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,is_active',{count:'exact'}).order('name').limit(100),
+          supabase.from('pharmacy_applications').select('id,applicant_id,business_name,license_number,address,city,state,pincode,contact_phone,license_file_path,status,review_reason,created_at').order('created_at',{ascending:false}).limit(30)
+        ]);
+        if(!active)return;
+        if(ordersResult.error||pharmaciesResult.error||medicinesResult.error||applicationsResult.error)setWorkspaceError('Admin reporting data could not be loaded.');
+        setAdminStats({orders:ordersResult.count??0,pharmacies:pharmaciesResult.count??0,medicines:medicinesResult.count??0});
+        setPharmacies(pharmaciesResult.data??[]);
+        setMedicineRecords(medicinesResult.data??[]);
+        setApplications(applicationsResult.data??[]);
+      }
+      setWorkspaceLoading(false);
+    };
+    void load();
+    let channel=supabase.channel(`workspace-orders-${kind}-${session.user.id}`);
+    if(kind==='pharmacy'){
+      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:`pharmacy_id=eq.${session.user.id}`},()=>{void load();});
+    }else{
+      channel=channel.on('postgres_changes',{event:'*',schema:'public',table:'orders'},()=>{void load();});
+    }
+    channel.subscribe();
+    return()=>{active=false;void supabase.removeChannel(channel);};
+  },[session,role,kind]);
+
+  const updateStatus=async(orderId:string,nextStatus:string)=>{
+    setActionBusy(orderId);
+    setWorkspaceError('');
+    const {error}=await supabase.rpc('update_order_status',{p_order_id:orderId,p_next_status:nextStatus,p_comment:'Updated from the MediGo pharmacy workspace'});
+    if(error)setWorkspaceError(error.message);
+    else setOrders(current=>current.map(order=>order.id===orderId?{...order,status:nextStatus}:order));
+    setActionBusy(null);
+  };
+  const reviewPrescription=async(prescriptionId:string,orderId:string,decision:'verified'|'rejected')=>{const reason=(rejectionReasons[prescriptionId]||'').trim();if(decision==='rejected'&&!reason){setWorkspaceError('Add a clear rejection reason before rejecting a prescription.');return;}setActionBusy(prescriptionId);setWorkspaceError('');const {error}=await supabase.rpc('review_prescription',{p_prescription_id:prescriptionId,p_decision:decision,p_rejection_reason:decision==='rejected'?reason:null});if(error)setWorkspaceError(error.message);else{setPrescriptions(current=>current.map(item=>item.id===prescriptionId?{...item,status:decision}:item));setOrders(current=>current.map(order=>order.id===orderId?{...order,status:decision==='verified'?'prescription_verified':'rejected'}:order));}setActionBusy(null);};
+  const openPrescription=async(filePath:string)=>{const popup=window.open('about:blank','_blank');if(!popup){setWorkspaceError('Allow pop-ups to open the private prescription securely.');return;}const {data,error}=await supabase.storage.from('prescriptions').createSignedUrl(filePath,60);if(error||!data?.signedUrl){popup.close();setWorkspaceError('The private prescription could not be opened.');return;}popup.location.href=data.signedUrl;};
+  const reviewApplication=async(applicationId:string,decision:'approved'|'rejected')=>{const reason=(applicationReasons[applicationId]||'').trim();if(decision==='rejected'&&!reason){setWorkspaceError('Add a clear reason before rejecting a pharmacy application.');return;}setActionBusy(applicationId);setWorkspaceError('');const {error}=await supabase.rpc('review_pharmacy_application',{p_application_id:applicationId,p_decision:decision,p_rejection_reason:decision==='rejected'?reason:null});if(error)setWorkspaceError(error.message);else{const app=applications.find(item=>item.id===applicationId);setApplications(current=>current.map(item=>item.id===applicationId?{...item,status:decision,review_reason:decision==='rejected'?reason:null}:item));if(decision==='approved'&&app){setAdminStats(current=>({...current,pharmacies:current.pharmacies+1}));setPharmacies(current=>[{id:app.applicant_id,name:app.business_name,city:app.city,is_verified:true,is_open:false},...current].slice(0,12));}}setActionBusy(null);};
+  const openLicenseDocument=async(filePath:string)=>{const popup=window.open('about:blank','_blank');if(!popup){setWorkspaceError('Allow pop-ups to open the private licence document.');return;}const {data,error}=await supabase.storage.from('pharmacy-licenses').createSignedUrl(filePath,60);if(error||!data?.signedUrl){popup.close();setWorkspaceError('The private licence document could not be opened.');return;}popup.location.href=data.signedUrl;};
+  const togglePharmacyOpen=async()=>{if(!pharmacy?.is_verified)return;setActionBusy('pharmacy-open');setWorkspaceError('');const nextOpen=!pharmacy.is_open;const {error}=await supabase.rpc('set_pharmacy_open_status',{p_is_open:nextOpen});if(error)setWorkspaceError(error.message);else setPharmacy((current:any)=>({...current,is_open:nextOpen}));setActionBusy(null);};
+  const saveInventory=async(event:FormEvent)=>{event.preventDefault();const stock=Number(inventoryStock),price=Number(inventoryPrice),mrp=inventoryMrp.trim()?Number(inventoryMrp):null;if(!pharmacy?.is_verified){setWorkspaceError('Only a verified pharmacy can manage live inventory.');return;}if(!inventoryMedicineId||!Number.isInteger(stock)||stock<0||!Number.isFinite(price)||price<=0||(mrp!==null&&(!Number.isFinite(mrp)||mrp<price))||!/^https?:\/\/\S+$/i.test(inventorySource.trim())){setWorkspaceError('Check medicine, stock, sale price, MRP and a valid HTTP(S) price-source URL.');return;}setInventoryBusy(true);setWorkspaceError('');setInventoryMessage('');const {data,error}=await supabase.from('pharmacy_inventory').upsert({pharmacy_id:session.user.id,medicine_id:inventoryMedicineId,stock_quantity:stock,is_available:stock>0,price,mrp,price_source_url:inventorySource.trim()},{onConflict:'pharmacy_id,medicine_id'}).select('medicine_id,stock_quantity,is_available,price,mrp,price_verified_at,price_source_url,medicine:medicines(name,brand,strength)').single();if(error)setWorkspaceError(error.message);else{setInventory(current=>[data,...current.filter(item=>item.medicine_id!==inventoryMedicineId)]);setInventoryMessage('Inventory saved. The price verification timestamp was recorded automatically.');setInventoryStock('0');setInventoryPrice('');setInventoryMrp('');setInventorySource('');}setInventoryBusy(false);};
+  const reverifyInventoryPrice=async(medicineId:string)=>{setActionBusy(medicineId);setWorkspaceError('');const {data,error}=await supabase.from('pharmacy_inventory').update({price_verified_at:new Date().toISOString()}).eq('pharmacy_id',session.user.id).eq('medicine_id',medicineId).select('price_verified_at').single();if(error)setWorkspaceError(error.message);else{setInventory(current=>current.map(item=>item.medicine_id===medicineId?{...item,price_verified_at:data.price_verified_at}:item));setInventoryMessage('Price re-verified. The database recorded the current verification time.');}setActionBusy(null);};
+  const statusLabel=(status:string)=>status.replaceAll('_',' ').replace(/^\w/,letter=>letter.toUpperCase());
+  const nextAction=(status:string):{label:string;next:string}|null=>{
+    if(status==='requested')return {label:'Accept order',next:'pharmacy_accepted'};
+    if(status==='prescription_verified')return {label:'Accept order',next:'pharmacy_accepted'};
+    if(status==='pharmacy_accepted')return {label:'Start preparing',next:'preparing'};
+    if(status==='preparing')return {label:'Mark ready',next:'ready_for_pickup'};
+    if(status==='ready_for_pickup')return {label:'Dispatch order',next:'out_for_delivery'};
+    if(status==='out_for_delivery')return {label:'Mark delivered',next:'delivered'};
+    return null;
+  };
+
   if(loading)return <main className="page-wrap"><div className="empty-state">Checking secure workspace access…</div></main>;
   if(!session)return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Sign in required</h2><p>Workspace access requires an authenticated account.</p><Link to="/login" className="button-primary">Sign in</Link></div></main>;
   if(error||!role)return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Workspace setup pending</h2><p>{error||'Your account does not have an assigned workspace role.'}</p></div></main>;
   if(role!==kind&&role!=='admin')return <main className="page-wrap"><div className="empty-state"><ShieldCheck size={34}/><h2>Access restricted</h2><p>This account is not authorized to access the {kind} workspace.</p></div></main>;
-  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">MEDIGO OPERATIONS</span><h1>{kind==='pharmacy'?'Pharmacy workspace':'Platform administration'}</h1><p>Secure workspace · {session.user.email}</p></div><span className="live-pill"><i/> Authenticated</span></div><div className="workspace-pending"><Activity size={26}/><h2>Live operations are being connected.</h2><p>This workspace will show verified orders, inventory and audit events after the reviewed database migrations and pharmacy onboarding are complete. No demo metrics are presented as real business data.</p></div></main>;
+
+  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">MEDIGO OPERATIONS</span><h1>{kind==='pharmacy'?'Pharmacy workspace':'Platform administration'}</h1><p>Secure workspace · {session.user.email}</p></div><span className="live-pill"><i/> Authenticated</span></div>
+    {workspaceError&&<div className="workspace-alert" role="alert">{workspaceError}</div>}
+    {workspaceLoading?<div className="workspace-pending"><Activity size={26}/><p>Loading verified operational data…</p></div>:kind==='pharmacy'?(
+      <><section className="workspace-pending pharmacy-profile-card"><div><span className="eyebrow">PHARMACY PROFILE</span><h2>{pharmacy?.name??'Pharmacy profile not found'}</h2><p>{pharmacy?.city??'Complete pharmacy onboarding to activate this workspace.'}</p></div><div className="pharmacy-profile-actions"><span className={`verification-state ${pharmacy?.is_verified?'verified':'pending'}`}>{pharmacy?.is_verified?'Verified':'Verification pending'}</span>{pharmacy?.is_verified&&<button className="button-secondary" disabled={actionBusy==='pharmacy-open'} onClick={()=>void togglePharmacyOpen()}>{actionBusy==='pharmacy-open'?'Updating…':pharmacy.is_open?'Pause new orders':'Accept new orders'}</button>}</div></section>
+      {!pharmacy?.is_verified&&<div className="workspace-alert">Order actions stay locked until a licensed pharmacy profile is reviewed and verified.</div>}
+      {pharmacy?.is_verified&&<section className="workspace-pending orders-panel inventory-panel"><div className="orders-panel-head"><div><span className="eyebrow">STOCK & PRICING</span><h2>Manage pharmacy inventory</h2></div><span className="live-pill"><i/> Pharmacy-specific</span></div><form className="inventory-form" onSubmit={saveInventory}><label>Medicine<select required value={inventoryMedicineId} onChange={event=>setInventoryMedicineId(event.target.value)}><option value="">Select catalogue medicine</option>{medicineOptions.map(item=><option key={item.id} value={item.id}>{item.name} · {item.strength}</option>)}</select></label><label>Stock quantity<input required type="number" min="0" max="100000" step="1" value={inventoryStock} onChange={event=>setInventoryStock(event.target.value)}/></label><label>Sale price (₹)<input required type="number" min="0.01" step="0.01" value={inventoryPrice} onChange={event=>setInventoryPrice(event.target.value)} placeholder="Enter verified price"/></label><label>MRP (₹)<input type="number" min="0.01" step="0.01" value={inventoryMrp} onChange={event=>setInventoryMrp(event.target.value)} placeholder="Optional"/></label><label className="inventory-source-field">Price source URL<input required type="url" value={inventorySource} onChange={event=>setInventorySource(event.target.value)} placeholder="https://official-product-or-pharmacy-source.in"/></label><button className="button-primary" type="submit" disabled={inventoryBusy||medicineOptions.length===0}>{inventoryBusy?'Saving…':'Save inventory & price'}</button></form>{inventoryMessage&&<p className="form-success" role="status">{inventoryMessage}</p>}{medicineOptions.length===0&&<p>No active medicine records are available in the platform catalogue yet.</p>}<div className="inventory-list">{inventory.length===0?<p>No inventory items added yet.</p>:inventory.map(item=><article className="inventory-row" key={item.medicine_id}><div><strong>{item.medicine?.name||'Catalogue medicine'}</strong><small>{item.medicine?.brand||''} · {item.medicine?.strength||''}</small></div><span>{item.stock_quantity} in stock</span><strong>₹{Number(item.price).toFixed(2)}</strong><div className="inventory-verification"><small>{item.price_verified_at?`Price checked ${new Date(item.price_verified_at).toLocaleDateString('en-IN')}`:'Price not verified'}</small><button className="button-secondary" disabled={actionBusy===item.medicine_id||!item.price_source_url} onClick={()=>void reverifyInventoryPrice(item.medicine_id)}>{actionBusy===item.medicine_id?'Checking…':'Re-verify price'}</button></div></article>)}</div></section>}
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">FULFILMENT</span><h2>Recent orders</h2></div><span className="live-pill"><i/> Live updates</span></div>
+        {orders.length===0?<p>No pharmacy orders yet. Orders will appear here after customers submit requests to this verified pharmacy.</p>:<div className="workspace-order-list">{orders.map(order=>{const action=nextAction(order.status);const prescription=prescriptions.find(item=>item.order_id===order.id&&item.status==='pending');return <article className="workspace-order-row" key={order.id}><div className="workspace-order-main"><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{statusLabel(order.status)}</span><strong className="order-amount">₹{Number(order.total_amount).toFixed(2)}</strong><div className="workspace-order-actions">{order.status==='prescription_required'?prescription&&pharmacy?.is_verified?<div className="prescription-review-actions"><button className="button-secondary" onClick={()=>void openPrescription(prescription.file_path)}>View secure prescription</button><button className="button-secondary" disabled={actionBusy===prescription.id} onClick={()=>void reviewPrescription(prescription.id,order.id,'verified')}>{actionBusy===prescription.id?'Reviewing…':'Verify'}</button><input aria-label="Prescription rejection reason" value={rejectionReasons[prescription.id]||''} onChange={event=>setRejectionReasons(current=>({...current,[prescription.id]:event.target.value}))} placeholder="Reason if rejecting"/><button className="button-danger" disabled={actionBusy===prescription.id||!(rejectionReasons[prescription.id]||'').trim()} onClick={()=>void reviewPrescription(prescription.id,order.id,'rejected')}>Reject</button></div>:<small>Awaiting secure prescription upload</small>:action&&pharmacy?.is_verified?<button className="button-secondary" disabled={actionBusy===order.id} onClick={()=>void updateStatus(order.id,action.next)}>{actionBusy===order.id?'Updating…':action.label}</button>:<small>No action required</small>}</div></article>;})}</div>}
+      </section></>
+    ):(
+      <><div className="admin-metric-grid"><div className="admin-metric"><span>Orders</span><strong>{adminStats.orders}</strong></div><div className="admin-metric"><span>Pharmacy profiles</span><strong>{adminStats.pharmacies}</strong></div><div className="admin-metric"><span>Medicine records</span><strong>{adminStats.medicines}</strong></div></div>
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">PARTNER NETWORK</span><h2>Licence applications</h2></div><span className="live-pill"><i/> Live database</span></div>
+        {applications.filter(item=>item.status==='pending').length===0?<p>No pharmacy applications are waiting for review.</p>:<div className="application-review-list">{applications.filter(item=>item.status==='pending').map(item=><article className="application-review-card" key={item.id}><div className="application-review-details"><strong>{item.business_name}</strong><small>Licence {item.license_number} · {item.city}, {item.state}</small><p>{item.address}{item.pincode?`, ${item.pincode}`:''} · {item.contact_phone}</p></div><div className="application-review-actions"><button className="button-secondary" onClick={()=>void openLicenseDocument(item.license_file_path)}><FileText size={14}/> View private licence</button><button className="button-secondary" disabled={actionBusy===item.id} onClick={()=>void reviewApplication(item.id,'approved')}>{actionBusy===item.id?'Reviewing…':'Approve & verify'}</button><input aria-label={`Rejection reason for ${item.business_name}`} value={applicationReasons[item.id]||''} onChange={event=>setApplicationReasons(current=>({...current,[item.id]:event.target.value}))} placeholder="Reason if rejecting"/><button className="button-danger" disabled={actionBusy===item.id||!(applicationReasons[item.id]||'').trim()} onClick={()=>void reviewApplication(item.id,'rejected')}>Reject</button></div></article>)}</div>}
+        <p className="admin-review-note">Approve only after independently checking the original drug licence and matching the registered business details. Approval creates the pharmacy profile and grants the pharmacy role; it does not activate delivery or inventory automatically.</p>
+      </section>
+      <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">VERIFIED PARTNERS</span><h2>Pharmacy profiles</h2></div></div>{pharmacies.length===0?<p>No verified pharmacy profiles yet.</p>:<div className="workspace-order-list">{pharmacies.map(item=><article className="workspace-order-row" key={item.id}><div className="workspace-order-main"><strong>{item.name}</strong><small>{item.city}</small></div><span className={`verification-state ${item.is_verified?'verified':'pending'}`}>{item.is_verified?'Verified':'Pending review'}</span><span className="workspace-order-meta">{item.is_open?'Open':'Closed'}</span></article>)}</div>}</section>
+      <MedicineCatalogManager items={medicineRecords} onChange={setMedicineRecords}/></>
+    )}
+  </main>;
 }
 
 function Account({ session }: { session: any }) {
   const navigate=useNavigate();
+  const [orders,setOrders]=useState<any[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    if(!session||!isSupabaseConfigured){setLoading(false);return;}
+    let active=true;
+    const load=async()=>{
+      const {data,error}=await supabase.from('orders').select('id,status,total_amount,created_at').eq('customer_id',session.user.id).order('created_at',{ascending:false}).limit(25);
+      if(!active)return;
+      if(error)setError('Order history is temporarily unavailable.');
+      else setOrders(data??[]);
+      setLoading(false);
+    };
+    void load();
+    const channel=supabase.channel(`customer-orders-${session.user.id}`).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:`customer_id=eq.${session.user.id}`},()=>{void load();}).subscribe();
+    return()=>{active=false;void supabase.removeChannel(channel);};
+  },[session]);
   if(!session)return <main className="page-wrap empty-state"><UserRound/><h2>Sign in to view your account</h2><Link to="/login" className="button-primary">Sign in</Link></main>;
-  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">YOUR MEDIGO ACCOUNT</span><h1>Welcome back.</h1><p>{session.user.email}</p></div><button className="button-secondary" onClick={async()=>{await supabase.auth.signOut();navigate('/');}}>Sign out</button></div><div className="workspace-pending"><PackageCheck/><h2>Your order history will appear here.</h2><p>Order history becomes available after the production database is configured.</p></div></main>;
+  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">YOUR MEDIGO ACCOUNT</span><h1>Welcome back.</h1><p>{session.user.email}</p></div><button className="button-secondary" onClick={async()=>{await supabase.auth.signOut();navigate('/');}}>Sign out</button></div><section className="workspace-pending account-orders"><div className="account-orders-head"><div><PackageCheck/><h2>Your orders</h2></div><span className="live-pill"><i/> Live updates</span></div>{loading?<p>Loading your order history…</p>:error?<p role="alert">{error}</p>:orders.length===0?<p>No orders yet. Once a verified pharmacy accepts an order, its status and updates will appear here.</p>:<div className="account-order-list">{orders.map(order=><article key={order.id} className="account-order-row"><div><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{order.status.replaceAll('_',' ')}</span><strong>₹{Number(order.total_amount).toFixed(2)}</strong></article>)}</div>}</section></main>;
 }
 
 function Footer() {
-  return <footer className="site-footer"><div className="footer-main"><div><Brand/><p>Thoughtful access to local pharmacy care. Built around clarity, trust and responsible fulfilment.</p></div><div><strong>Explore</strong><Link to="/catalog">Medicine catalogue</Link><Link to="/catalog">Wellness</Link><Link to="/catalog">Everyday care</Link></div><div><strong>For partners</strong><Link to="/pharmacy">Pharmacy workspace</Link><Link to="/admin">Administration</Link></div><div><strong>Need help?</strong><span>Support contact details coming soon</span><span>Help information will be published before launch.</span></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} MediGo. All rights reserved.</span><span>Demo catalogue · Availability and prices require pharmacy confirmation.</span></div></footer>;
+  return <footer className="site-footer"><div className="footer-main"><div><Brand/><p>Thoughtful access to local pharmacy care. Built around clarity, trust and responsible fulfilment.</p></div><div><strong>Explore</strong><Link to="/catalog">Medicine catalogue</Link><Link to="/catalog">Wellness</Link><Link to="/catalog">Everyday care</Link></div><div><strong>For partners</strong><Link to="/pharmacy">Pharmacy workspace</Link><Link to="/admin">Administration</Link></div><div><strong>Need help?</strong><span>Support contact details coming soon</span><span>Help information will be published before launch.</span></div></div><div className="footer-bottom"><span>© 2026 MediGo. All rights reserved.</span><span>Demo catalogue · Availability and prices require pharmacy confirmation.</span></div></footer>;
 }
 
 function AppFrame() {
-  const [cart,setCart]=useState<CartLine[]>(readCart); const [query,setQuery]=useState(''); const [session,setSession]=useState<any>(null); const [authReady,setAuthReady]=useState(false);
-  useEffect(()=>{localStorage.setItem('medigo-cart-v2',JSON.stringify(cart));},[cart]);
+  const [cart,setCart]=useState<CartLine[]>(readCart); const [query,setQuery]=useState(''); const [savedIds,setSavedIds]=useState<string[]>(readSavedIds); const [products,setProducts]=useState<Product[]>(PRODUCTS); const [session,setSession]=useState<any>(null); const [authReady,setAuthReady]=useState(false);
+  useEffect(()=>{try{localStorage.setItem('medigo-cart-v2',JSON.stringify(cart));}catch{/* Cart remains available for this session if storage is blocked. */}},[cart]);
+  useEffect(()=>{const syncCart=(event:StorageEvent)=>{if(event.key==='medigo-cart-v2'||event.key===null)setCart(parseCart(event.newValue));};window.addEventListener('storage',syncCart);return()=>window.removeEventListener('storage',syncCart);},[]);
+  useEffect(()=>{try{localStorage.setItem('medigo-saved-v1',JSON.stringify(savedIds));}catch{/* Saved items remain available for this session if storage is blocked. */}},[savedIds]);
+  useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const load=async()=>{const {data,error}=await supabase.from('medicines').select('id,name,brand,strength,category,description,requires_prescription,image_url,image_source_url,product_source_url,is_active').eq('is_active',true).order('name');if(!active||error||!data?.length)return;setProducts(data.map((item:any)=>({id:item.id,name:item.name,brand:item.brand||'Generic',strength:item.strength||'Pack details to be confirmed',category:item.category||'Everyday care',prescription:Boolean(item.requires_prescription),description:item.description||'Product details will be confirmed by the dispensing pharmacy.',price:null,art:'art-sage',imageUrl:item.image_url||undefined,imageSourceUrl:item.image_source_url||item.product_source_url||undefined})));};void load();return()=>{active=false;};},[]);
   useEffect(()=>{if(!isSupabaseConfigured){setAuthReady(true);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setAuthReady(true);});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
-  const addToCart=(product:Product)=>setCart(prev=>{const found=prev.find(x=>x.id===product.id);return found?prev.map(x=>x.id===product.id?{...x,quantity:x.quantity+1}:x):[...prev,{...product,quantity:1}];});
+  const addToCart=(product:Product)=>setCart(prev=>{const found=prev.find(x=>x.id===product.id);if(found)return prev.map(x=>x.id===product.id?{...x,quantity:Math.min(50,x.quantity+1)}:x);return [...prev,{...product,quantity:1}];});
   const count=cart.reduce((n,x)=>n+x.quantity,0);
-  return <div className="app-shell"><Header count={count} query={query} setQuery={setQuery} signedIn={Boolean(session)}/>{!isSupabaseConfigured&&<div className="environment-banner"><span/> Preview mode — live pharmacy inventory, pricing and ordering are not connected yet.</div>}<Routes>
-    <Route path="/" element={<Home onAdd={addToCart} query={query} setQuery={setQuery}/>}/>
-    <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query}/>}/>
-    <Route path="/product/:id" element={<ProductDetails onAdd={addToCart}/>}/>
+  const toggleSaved=(id:string)=>setSavedIds(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);
+  return <div className="app-shell"><Header count={count} savedCount={savedIds.length} query={query} setQuery={setQuery} signedIn={Boolean(session)}/><div className="environment-banner"><span/> Preview catalogue — live prices, pharmacy stock and order placement are not enabled.</div><Routes>
+    <Route path="/" element={<Home onAdd={addToCart} query={query} setQuery={setQuery} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
+    <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
+    <Route path="/saved" element={<SavedPage savedIds={savedIds} onAdd={addToCart} onToggleSaved={toggleSaved} products={products}/>}/>
+    <Route path="/partner/apply" element={<PharmacyApplicationForm session={session}/>}/>
+    <Route path="/product/:id" element={<ProductDetails onAdd={addToCart} products={products}/>}/>
     <Route path="/cart" element={<CartPage cart={cart} setCart={setCart}/>}/>
-    <Route path="/checkout" element={<Checkout/>}/>
+    <Route path="/checkout" element={<Checkout cart={cart}/>}/>
     <Route path="/login" element={<AuthPage mode="login"/>}/>
     <Route path="/register" element={<AuthPage mode="register"/>}/>
     <Route path="/account" element={authReady?<Account session={session}/>:<main className="page-wrap">Loading account…</main>}/>

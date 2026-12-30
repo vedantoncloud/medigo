@@ -93,7 +93,13 @@ create table if not exists public.pharmacy_inventory (
   medicine_id uuid not null references public.medicines(id) on delete cascade,
   stock_quantity integer not null default 0 check (stock_quantity >= 0),
   is_available boolean not null default true,
+  price numeric(10,2) check (price is null or price >= 0),
+  mrp numeric(10,2) check (mrp is null or mrp >= 0),
+  price_verified_at timestamptz,
+  price_verified_by uuid references auth.users(id) on delete set null,
+  price_source_url text check (price_source_url is null or price_source_url ~* '^https?://'),
   updated_at timestamptz not null default now(),
+  check (mrp is null or price is null or price <= mrp),
   primary key (pharmacy_id, medicine_id)
 );
 
@@ -121,6 +127,7 @@ create table if not exists public.orders (
     check (status in ('prescription_required','requested','pharmacy_accepted','prescription_verified','preparing','ready_for_pickup','out_for_delivery','delivered','cancelled','rejected')),
   total_amount numeric(10,2) not null check (total_amount >= 0),
   idempotency_key uuid,
+  inventory_released_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
