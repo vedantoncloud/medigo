@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import {
-  Activity, ArrowRight, BadgeCheck, Check, ChevronDown, ChevronRight, Clock3,
-  Heart, LifeBuoy, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
+  Activity, ArrowRight, BadgeCheck, ChevronDown, ChevronRight, Clock3,
+  Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
   ShieldCheck, ShoppingBag, Sparkles, Stethoscope, Trash2, Truck, UserRound, X
 } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
@@ -75,8 +75,9 @@ function ProductArt({ product }: { product: Product }) {
 }
 
 function ProductCard({ product, onAdd }: { product: Product; onAdd: (product: Product) => void }) {
+  const [saved, setSaved] = useState(false);
   return <article className="product-card">
-    <div className="product-card-top">{product.tag && <span className={`product-tag ${product.prescription ? 'tag-rx' : ''}`}>{product.tag}</span>}<button className="wish-button" aria-label="Save item"><Heart size={17} /></button></div>
+    <div className="product-card-top">{product.tag && <span className={`product-tag ${product.prescription ? 'tag-rx' : ''}`}>{product.tag}</span>}<button className={`wish-button ${saved ? 'saved' : ''}`} onClick={() => setSaved(value => !value)} aria-label={saved ? 'Remove from saved items' : 'Save item'} aria-pressed={saved}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button></div>
     <Link to={`/product/${product.id}`} className="product-art-link"><ProductArt product={product} /></Link>
     <div className="product-info"><span className="product-brand">{product.brand}</span><Link to={`/product/${product.id}`} className="product-name">{product.name}</Link><span className="product-strength">{product.strength}</span>
       <div className="product-bottom"><div><strong className="price-pending">Price on request</strong><small>Confirmed by pharmacy</small></div><button className="add-button" onClick={() => onAdd(product)} aria-label={`Add ${product.name} to cart`}><Plus size={18} /></button></div>
