@@ -176,8 +176,25 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
 
 function Account({ session }: { session: any }) {
   const navigate=useNavigate();
+  const [orders,setOrders]=useState<any[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    if(!session||!isSupabaseConfigured){setLoading(false);return;}
+    let active=true;
+    const load=async()=>{
+      const {data,error}=await supabase.from('orders').select('id,status,total_amount,created_at').eq('customer_id',session.user.id).order('created_at',{ascending:false}).limit(25);
+      if(!active)return;
+      if(error)setError('Order history is temporarily unavailable.');
+      else setOrders(data??[]);
+      setLoading(false);
+    };
+    void load();
+    const channel=supabase.channel(`customer-orders-${session.user.id}`).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:`customer_id=eq.${session.user.id}`},()=>{void load();}).subscribe();
+    return()=>{active=false;void supabase.removeChannel(channel);};
+  },[session]);
   if(!session)return <main className="page-wrap empty-state"><UserRound/><h2>Sign in to view your account</h2><Link to="/login" className="button-primary">Sign in</Link></main>;
-  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">YOUR MEDIGO ACCOUNT</span><h1>Welcome back.</h1><p>{session.user.email}</p></div><button className="button-secondary" onClick={async()=>{await supabase.auth.signOut();navigate('/');}}>Sign out</button></div><div className="workspace-pending"><PackageCheck/><h2>Your order history will appear here.</h2><p>Order history becomes available after the production database is configured.</p></div></main>;
+  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">YOUR MEDIGO ACCOUNT</span><h1>Welcome back.</h1><p>{session.user.email}</p></div><button className="button-secondary" onClick={async()=>{await supabase.auth.signOut();navigate('/');}}>Sign out</button></div><section className="workspace-pending account-orders"><div className="account-orders-head"><div><PackageCheck/><h2>Your orders</h2></div><span className="live-pill"><i/> Live updates</span></div>{loading?<p>Loading your order history…</p>:error?<p role="alert">{error}</p>:orders.length===0?<p>No orders yet. Once a verified pharmacy accepts an order, its status and updates will appear here.</p>:<div className="account-order-list">{orders.map(order=><article key={order.id} className="account-order-row"><div><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{order.status.replaceAll('_',' ')}</span><strong>₹{Number(order.total_amount).toFixed(2)}</strong></article>)}</div>}</section></main>;
 }
 
 function Footer() {
