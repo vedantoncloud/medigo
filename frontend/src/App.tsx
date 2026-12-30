@@ -171,6 +171,8 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
   const [workspaceLoading,setWorkspaceLoading]=useState(false);
   const [workspaceError,setWorkspaceError]=useState('');
   const [orders,setOrders]=useState<any[]>([]);
+  const [prescriptions,setPrescriptions]=useState<any[]>([]);
+  const [rejectionReasons,setRejectionReasons]=useState<Record<string,string>>({});
   const [pharmacy,setPharmacy]=useState<any>(null);
   const [pharmacies,setPharmacies]=useState<any[]>([]);
   const [adminStats,setAdminStats]=useState({orders:0,pharmacies:0,medicines:0});
@@ -204,8 +206,12 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
         ]);
         if(!active)return;
         if(profileResult.error||ordersResult.error)setWorkspaceError('Pharmacy operations data could not be loaded.');
+        let prescriptionRows:any[]=[];
+        if(ordersResult.data?.length){const {data,error}=await supabase.from('prescriptions').select('id,order_id,file_path,status,created_at').in('order_id',ordersResult.data.map(order=>order.id));if(error)setWorkspaceError('Prescription review data could not be loaded.');else prescriptionRows=data??[];}
+        if(!active)return;
         setPharmacy(profileResult.data??null);
         setOrders(ordersResult.data??[]);
+        setPrescriptions(prescriptionRows);
       }else{
         const [ordersResult,pharmaciesResult,medicinesResult]=await Promise.all([
           supabase.from('orders').select('id',{count:'exact',head:true}),
@@ -238,6 +244,8 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
     else setOrders(current=>current.map(order=>order.id===orderId?{...order,status:nextStatus}:order));
     setActionBusy(null);
   };
+  const reviewPrescription=async(prescriptionId:string,orderId:string,decision:'verified'|'rejected')=>{const reason=(rejectionReasons[prescriptionId]||'').trim();if(decision==='rejected'&&!reason){setWorkspaceError('Add a clear rejection reason before rejecting a prescription.');return;}setActionBusy(prescriptionId);setWorkspaceError('');const {error}=await supabase.rpc('review_prescription',{p_prescription_id:prescriptionId,p_decision:decision,p_rejection_reason:decision==='rejected'?reason:null});if(error)setWorkspaceError(error.message);else{setPrescriptions(current=>current.map(item=>item.id===prescriptionId?{...item,status:decision}:item));setOrders(current=>current.map(order=>order.id===orderId?{...order,status:decision==='verified'?'prescription_verified':'rejected'}:order));}setActionBusy(null);};
+  const openPrescription=async(filePath:string)=>{const popup=window.open('about:blank','_blank');if(!popup){setWorkspaceError('Allow pop-ups to open the private prescription securely.');return;}const {data,error}=await supabase.storage.from('prescriptions').createSignedUrl(filePath,60);if(error||!data?.signedUrl){popup.close();setWorkspaceError('The private prescription could not be opened.');return;}popup.location.href=data.signedUrl;};
   const statusLabel=(status:string)=>status.replaceAll('_',' ').replace(/^\w/,letter=>letter.toUpperCase());
   const nextAction=(status:string):{label:string;next:string}|null=>{
     if(status==='requested')return {label:'Accept order',next:'pharmacy_accepted'};
@@ -260,7 +268,7 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
       <><section className="workspace-pending pharmacy-profile-card"><div><span className="eyebrow">PHARMACY PROFILE</span><h2>{pharmacy?.name??'Pharmacy profile not found'}</h2><p>{pharmacy?.city??'Complete pharmacy onboarding to activate this workspace.'}</p></div><span className={`verification-state ${pharmacy?.is_verified?'verified':'pending'}`}>{pharmacy?.is_verified?'Verified':'Verification pending'}</span></section>
       {!pharmacy?.is_verified&&<div className="workspace-alert">Order actions stay locked until a licensed pharmacy profile is reviewed and verified.</div>}
       <section className="workspace-pending orders-panel"><div className="orders-panel-head"><div><span className="eyebrow">FULFILMENT</span><h2>Recent orders</h2></div><span className="live-pill"><i/> Live updates</span></div>
-        {orders.length===0?<p>No pharmacy orders yet. Orders will appear here after customers submit requests to this verified pharmacy.</p>:<div className="workspace-order-list">{orders.map(order=>{const action=nextAction(order.status);return <article className="workspace-order-row" key={order.id}><div className="workspace-order-main"><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{statusLabel(order.status)}</span><strong className="order-amount">₹{Number(order.total_amount).toFixed(2)}</strong><div className="workspace-order-actions">{order.status==='prescription_required'?<small>Prescription review required</small>:action&&pharmacy?.is_verified?<button className="button-secondary" disabled={actionBusy===order.id} onClick={()=>void updateStatus(order.id,action.next)}>{actionBusy===order.id?'Updating…':action.label}</button>:<small>No action required</small>}</div></article>;})}</div>}
+        {orders.length===0?<p>No pharmacy orders yet. Orders will appear here after customers submit requests to this verified pharmacy.</p>:<div className="workspace-order-list">{orders.map(order=>{const action=nextAction(order.status);const prescription=prescriptions.find(item=>item.order_id===order.id&&item.status==='pending');return <article className="workspace-order-row" key={order.id}><div className="workspace-order-main"><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{statusLabel(order.status)}</span><strong className="order-amount">₹{Number(order.total_amount).toFixed(2)}</strong><div className="workspace-order-actions">{order.status==='prescription_required'?prescription&&pharmacy?.is_verified?<div className="prescription-review-actions"><button className="button-secondary" onClick={()=>void openPrescription(prescription.file_path)}>View secure prescription</button><button className="button-secondary" disabled={actionBusy===prescription.id} onClick={()=>void reviewPrescription(prescription.id,order.id,'verified')}>{actionBusy===prescription.id?'Reviewing…':'Verify'}</button><input aria-label="Prescription rejection reason" value={rejectionReasons[prescription.id]||''} onChange={event=>setRejectionReasons(current=>({...current,[prescription.id]:event.target.value}))} placeholder="Reason if rejecting"/><button className="button-danger" disabled={actionBusy===prescription.id||!(rejectionReasons[prescription.id]||'').trim()} onClick={()=>void reviewPrescription(prescription.id,order.id,'rejected')}>Reject</button></div>:<small>Awaiting secure prescription upload</small>:action&&pharmacy?.is_verified?<button className="button-secondary" disabled={actionBusy===order.id} onClick={()=>void updateStatus(order.id,action.next)}>{actionBusy===order.id?'Updating…':action.label}</button>:<small>No action required</small>}</div></article>;})}</div>}
       </section></>
     ):(
       <><div className="admin-metric-grid"><div className="admin-metric"><span>Orders</span><strong>{adminStats.orders}</strong></div><div className="admin-metric"><span>Pharmacy profiles</span><strong>{adminStats.pharmacies}</strong></div><div className="admin-metric"><span>Medicine records</span><strong>{adminStats.medicines}</strong></div></div>
