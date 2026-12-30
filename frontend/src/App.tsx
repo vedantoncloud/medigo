@@ -40,11 +40,40 @@ function readSavedIds(): string[] {
   catch { return []; }
 }
 
-function readCart(): CartLine[] {
+function parseCart(raw: string | null): CartLine[] {
+  if (!raw) return [];
   try {
-    const raw = localStorage.getItem('medigo-cart-v2');
-    return raw ? JSON.parse(raw) as CartLine[] : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.flatMap((value): CartLine[] => {
+      if (!value || typeof value !== 'object') return [];
+      const item = value as Record<string, unknown>;
+      if (typeof item.id !== 'string' || !item.id.trim() || typeof item.name !== 'string' || !item.name.trim()) return [];
+      if (typeof item.brand !== 'string' || typeof item.strength !== 'string' || typeof item.category !== 'string') return [];
+      if (typeof item.prescription !== 'boolean' || typeof item.description !== 'string' || typeof item.art !== 'string') return [];
+      const quantity = Number(item.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) return [];
+      const price = item.price === null || item.price === undefined ? null : Number(item.price);
+      if (price !== null && (!Number.isFinite(price) || price < 0)) return [];
+      const safeUrl = (candidate: unknown) => {
+        if (typeof candidate !== 'string') return undefined;
+        try { const url = new URL(candidate); return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : undefined; }
+        catch { return undefined; }
+      };
+      return [{
+        id: item.id, name: item.name, brand: item.brand, strength: item.strength,
+        category: item.category, prescription: item.prescription, description: item.description,
+        price, art: item.art, tag: typeof item.tag === 'string' ? item.tag : undefined,
+        imageUrl: safeUrl(item.imageUrl), imageSourceUrl: safeUrl(item.imageSourceUrl),
+        quantity: Math.min(50, quantity),
+      }];
+    });
   } catch { return []; }
+}
+
+function readCart(): CartLine[] {
+  try { return parseCart(localStorage.getItem('medigo-cart-v2')); }
+  catch { return []; }
 }
 
 function Brand() {
@@ -445,6 +474,7 @@ function Footer() {
 function AppFrame() {
   const [cart,setCart]=useState<CartLine[]>(readCart); const [query,setQuery]=useState(''); const [savedIds,setSavedIds]=useState<string[]>(readSavedIds); const [products,setProducts]=useState<Product[]>(PRODUCTS); const [session,setSession]=useState<any>(null); const [authReady,setAuthReady]=useState(false);
   useEffect(()=>{try{localStorage.setItem('medigo-cart-v2',JSON.stringify(cart));}catch{/* Cart remains available for this session if storage is blocked. */}},[cart]);
+  useEffect(()=>{const syncCart=(event:StorageEvent)=>{if(event.key==='medigo-cart-v2'||event.key===null)setCart(parseCart(event.newValue));};window.addEventListener('storage',syncCart);return()=>window.removeEventListener('storage',syncCart);},[]);
   useEffect(()=>{try{localStorage.setItem('medigo-saved-v1',JSON.stringify(savedIds));}catch{/* Saved items remain available for this session if storage is blocked. */}},[savedIds]);
   useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const load=async()=>{const {data,error}=await supabase.from('medicines').select('id,name,brand,strength,category,description,requires_prescription,image_url,image_source_url,product_source_url,is_active').eq('is_active',true).order('name');if(!active||error||!data?.length)return;setProducts(data.map((item:any)=>({id:item.id,name:item.name,brand:item.brand||'Generic',strength:item.strength||'Pack details to be confirmed',category:item.category||'Everyday care',prescription:Boolean(item.requires_prescription),description:item.description||'Product details will be confirmed by the dispensing pharmacy.',price:null,art:'art-sage',imageUrl:item.image_url||undefined,imageSourceUrl:item.image_source_url||item.product_source_url||undefined})));};void load();return()=>{active=false;};},[]);
   useEffect(()=>{if(!isSupabaseConfigured){setAuthReady(true);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setAuthReady(true);});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
