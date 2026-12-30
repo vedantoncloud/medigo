@@ -62,6 +62,7 @@ MediGo is a **development preview**, not an operating pharmacy or live ordering 
 - Cart and saved-item state are browser-local.
 - Live order placement remains disabled until verified pharmacies, their inventory, prescription review, payment and fulfilment workflows are connected and tested.
 - The order RPC now requires pharmacy-specific prices with a recent verification timestamp and source URL; rejected/cancelled orders release reserved stock.
+- Prescription-required orders must include a private customer-owned upload; the prescription review row is created atomically with the order.
 - Pharmacy applications accept private licence uploads; only an administrator can approve an application and provision a verified pharmacy role/profile.
 - No real customers, medicines, pharmacies, inventory, orders or prescriptions are currently seeded in the connected database.
 - Pharmacy/admin roles must be assigned through a controlled verification process; users cannot self-assign privileged roles.
