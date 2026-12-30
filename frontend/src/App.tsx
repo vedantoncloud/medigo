@@ -209,12 +209,12 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
       }else{
         const [ordersResult,pharmaciesResult,medicinesResult]=await Promise.all([
           supabase.from('orders').select('id',{count:'exact',head:true}),
-          supabase.from('pharmacies').select('id,name,city,is_verified,is_open,created_at').order('created_at',{ascending:false}).limit(12),
+          supabase.from('pharmacies') .select('id,name,city,is_verified,is_open,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(12),
           supabase.from('medicines').select('id',{count:'exact',head:true})
         ]);
         if(!active)return;
         if(ordersResult.error||pharmaciesResult.error||medicinesResult.error)setWorkspaceError('Admin reporting data could not be loaded.');
-        setAdminStats({orders:ordersResult.count??0,pharmacies:pharmaciesResult.data?.length??0,medicines:medicinesResult.count??0});
+        setAdminStats({orders:ordersResult.count??0,pharmacies:pharmaciesResult.count??0,medicines:medicinesResult.count??0});
         setPharmacies(pharmaciesResult.data??[]);
       }
       setWorkspaceLoading(false);
