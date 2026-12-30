@@ -102,8 +102,8 @@ function SectionHeading({ eyebrow, title, copy, link }: { eyebrow: string; title
   return <div className="section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{copy && <p>{copy}</p>}</div>{link && <Link to="/catalog" className="text-link">{link}<ArrowRight size={16} /></Link>}</div>;
 }
 
-function Home({ onAdd, query, setQuery, savedIds, onToggleSaved }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void }) {
-  const featured = PRODUCTS.slice(0, 4);
+function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
+  const featured = products.slice(0, 4);
   return <main>
     <section className="hero-section"><div className="hero-grid">
       <div className="hero-copy"><div className="hero-kicker"><span className="pulse-dot" /> EVERYDAY HEALTH ESSENTIALS, MADE CLEAR</div>
@@ -126,24 +126,24 @@ function Home({ onAdd, query, setQuery, savedIds, onToggleSaved }: { onAdd: (p: 
 
 function StoreIcon() { return <Pill />; }
 
-function Catalog({ onAdd, query, savedIds, onToggleSaved }: { onAdd: (p: Product) => void; query: string; savedIds: string[]; onToggleSaved: (id: string) => void }) {
+function Catalog({ onAdd, query, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
   const [searchParams] = useSearchParams();
   const [category, setCategory] = useState(searchParams.get('category') || 'All items');
   useEffect(() => { const requested = searchParams.get('category'); setCategory(categories.includes(requested || '') ? requested || 'All items' : 'All items'); }, [searchParams]);
   const [rxOnly, setRxOnly] = useState(false);
-  const filtered = useMemo(() => PRODUCTS.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (p.name + p.brand + p.category + p.strength).toLowerCase().includes(query.toLowerCase())), [category, rxOnly, query]);
-  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Browse products. Pharmacy confirms the final price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>demo listings</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> listings</span><span className="demo-label"><span/> Demo catalogue · not live stock</span></div>{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);}}>Clear filters</button></div>}</div></div></main>;
+  const filtered = useMemo(() => products.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (p.name + p.brand + p.category + p.strength).toLowerCase().includes(query.toLowerCase())), [category, rxOnly, query, products]);
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Browse products. Pharmacy confirms the final price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>catalogue items</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> listings</span><span className="demo-label"><span/> Pharmacy stock · not live</span></div>{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);}}>Clear filters</button></div>}</div></div></main>;
 }
 
-function ProductDetails({ onAdd }: { onAdd: (p: Product) => void }) {
+function ProductDetails({ onAdd, products }: { onAdd: (p: Product) => void; products: Product[] }) {
   const { id } = useParams();
-  const product = PRODUCTS.find(p=>p.id===id);
+  const product = products.find(p=>p.id===id);
   if (!product) return <main className="page-wrap empty-state"><h2>Product not found</h2><Link to="/catalog">Back to catalogue</Link></main>;
   return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/catalog">Catalogue</Link><ChevronRight size={14}/><span>{product.name}</span></div><div className="detail-layout"><div className="detail-art"><ProductArt product={product}/></div><div className="detail-copy"><span className="eyebrow">{product.category.toUpperCase()}</span><h1>{product.name}</h1><p className="detail-brand">{product.brand} · {product.strength}</p><div className="detail-price">Price confirmed by pharmacy<small>Final price and stock are not live-verified in this demo catalogue.</small></div>{product.prescription&&<div className="prescription-alert"><ShieldCheck/><span><strong>Prescription required</strong><small>A valid prescription must be reviewed by a registered pharmacist before dispensing.</small></span></div>}<p className="detail-description">{product.description}</p><button className="button-primary" onClick={()=>onAdd(product)}>Add to basket <Plus size={18}/></button><div className="detail-assurance"><ShieldCheck size={17}/> No medicine is dispensed without pharmacy confirmation.</div>{product.imageSourceUrl&&<a className="image-source-link" href={product.imageSourceUrl} target="_blank" rel="noreferrer">View product image reference ↗</a>}</div></div></main>;
 }
 
-function SavedPage({ savedIds, onAdd, onToggleSaved }: { savedIds: string[]; onAdd: (p: Product) => void; onToggleSaved: (id: string) => void }) {
-  const saved = PRODUCTS.filter(product => savedIds.includes(product.id));
+function SavedPage({ savedIds, onAdd, onToggleSaved, products }: { savedIds: string[]; onAdd: (p: Product) => void; onToggleSaved: (id: string) => void; products: Product[] }) {
+  const saved = products.filter(product => savedIds.includes(product.id));
   return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Saved items</span></div><div className="catalog-head"><div><span className="eyebrow">YOUR SHORTLIST</span><h1>Saved for later.</h1><p>Keep the products you want to review in one place.</p></div><div className="catalog-count">{saved.length}<span>saved items</span></div></div>{saved.length ? <div className="product-grid">{saved.map(product => <ProductCard key={product.id} product={product} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Bookmark size={30}/><h2>No saved items yet.</h2><p>Tap the bookmark on any product to save it here.</p><Link to="/catalog" className="button-primary">Explore catalogue <ArrowRight size={17}/></Link></div>}</main>;
 }
 
@@ -300,18 +300,19 @@ function Footer() {
 }
 
 function AppFrame() {
-  const [cart,setCart]=useState<CartLine[]>(readCart); const [query,setQuery]=useState(''); const [savedIds,setSavedIds]=useState<string[]>(readSavedIds); const [session,setSession]=useState<any>(null); const [authReady,setAuthReady]=useState(false);
+  const [cart,setCart]=useState<CartLine[]>(readCart); const [query,setQuery]=useState(''); const [savedIds,setSavedIds]=useState<string[]>(readSavedIds); const [products,setProducts]=useState<Product[]>(PRODUCTS); const [session,setSession]=useState<any>(null); const [authReady,setAuthReady]=useState(false);
   useEffect(()=>{try{localStorage.setItem('medigo-cart-v2',JSON.stringify(cart));}catch{/* Cart remains available for this session if storage is blocked. */}},[cart]);
   useEffect(()=>{try{localStorage.setItem('medigo-saved-v1',JSON.stringify(savedIds));}catch{/* Saved items remain available for this session if storage is blocked. */}},[savedIds]);
+  useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const load=async()=>{const {data,error}=await supabase.from('medicines').select('id,name,brand,strength,category,description,requires_prescription,image_url,image_source_url,product_source_url,is_active').eq('is_active',true).order('name');if(!active||error||!data?.length)return;setProducts(data.map((item:any)=>({id:item.id,name:item.name,brand:item.brand||'Generic',strength:item.strength||'Pack details to be confirmed',category:item.category||'Everyday care',prescription:Boolean(item.requires_prescription),description:item.description||'Product details will be confirmed by the dispensing pharmacy.',price:null,art:'art-sage',imageUrl:item.image_url||undefined,imageSourceUrl:item.image_source_url||item.product_source_url||undefined})));};void load();return()=>{active=false;};},[]);
   useEffect(()=>{if(!isSupabaseConfigured){setAuthReady(true);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setAuthReady(true);});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
   const addToCart=(product:Product)=>setCart(prev=>{const found=prev.find(x=>x.id===product.id);return found?prev.map(x=>x.id===product.id?{...x,quantity:x.quantity+1}:x):[...prev,{...product,quantity:1}];});
   const count=cart.reduce((n,x)=>n+x.quantity,0);
   const toggleSaved=(id:string)=>setSavedIds(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);
   return <div className="app-shell"><Header count={count} savedCount={savedIds.length} query={query} setQuery={setQuery} signedIn={Boolean(session)}/><div className="environment-banner"><span/> Preview catalogue — live prices, pharmacy stock and order placement are not enabled.</div><Routes>
-    <Route path="/" element={<Home onAdd={addToCart} query={query} setQuery={setQuery} savedIds={savedIds} onToggleSaved={toggleSaved}/>}/>
-    <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query} savedIds={savedIds} onToggleSaved={toggleSaved}/>}/>
-    <Route path="/saved" element={<SavedPage savedIds={savedIds} onAdd={addToCart} onToggleSaved={toggleSaved}/>}/>
-    <Route path="/product/:id" element={<ProductDetails onAdd={addToCart}/>}/>
+    <Route path="/" element={<Home onAdd={addToCart} query={query} setQuery={setQuery} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
+    <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
+    <Route path="/saved" element={<SavedPage savedIds={savedIds} onAdd={addToCart} onToggleSaved={toggleSaved} products={products}/>}/>
+    <Route path="/product/:id" element={<ProductDetails onAdd={addToCart} products={products}/>}/>
     <Route path="/cart" element={<CartPage cart={cart} setCart={setCart}/>}/>
     <Route path="/checkout" element={<Checkout/>}/>
     <Route path="/login" element={<AuthPage mode="login"/>}/>
