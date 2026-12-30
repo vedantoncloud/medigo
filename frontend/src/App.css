@@ -159,3 +159,37 @@ button:disabled{opacity:.58;cursor:not-allowed}
 .button-danger{padding:9px 12px;border:1px solid #ead3d0;border-radius:10px;background:#fff6f5;color:#a15f58;font-size:10px;font-weight:800}
 .button-danger:hover{background:#f9e9e7}
 @media(max-width:700px){.prescription-review-actions{justify-content:flex-start;max-width:none}.prescription-review-actions input{flex:1;min-width:100%}}
+
+/* Pharmacy partner application */
+.partner-application-page{padding-bottom:90px}
+.partner-application-intro{max-width:760px;padding:30px 0 24px}
+.partner-application-intro h1{max-width:700px;margin:12px 0;font:800 clamp(34px,4.5vw,52px)/1.08 Manrope;letter-spacing:-2.5px;color:#2d392a}
+.partner-application-intro p{max-width:650px;color:#788371;font-size:13px;line-height:1.8}
+.partner-application-form{max-width:850px;padding:28px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 12px 34px rgba(46,61,37,.045)}
+.form-section-title{display:flex;align-items:center;gap:13px;margin-bottom:24px}
+.form-section-title>svg{width:40px;height:40px;padding:10px;border-radius:13px;background:#eff4e8;color:var(--olive)}
+.form-section-title>div{display:flex;flex-direction:column;gap:4px}
+.form-section-title strong{font:700 16px Manrope;color:#35402f}
+.form-section-title small{font-size:10px;color:#899382}
+.partner-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.partner-form-grid label{display:flex;flex-direction:column;gap:7px;font-size:10px;font-weight:800;color:#58644f}
+.partner-form-grid input,.partner-form-grid textarea{width:100%;padding:12px 13px;border:1px solid #e5eade;border-radius:10px;background:#fbfcf9;color:#34412f;font:500 12px Manrope;outline:none}
+.partner-form-grid input:focus,.partner-form-grid textarea:focus{border-color:#aab99a;box-shadow:0 0 0 3px rgba(104,121,79,.08)}
+.partner-form-grid textarea{resize:vertical}
+.partner-form-wide{grid-column:1/-1}
+.license-upload{display:flex;flex-direction:column;gap:12px;margin:20px 0;padding:18px;border:1px dashed #cbd6bf;border-radius:13px;background:#fafbf8}
+.license-upload>span{display:grid;grid-template-columns:30px 1fr;align-items:center;gap:3px 10px}
+.license-upload>span svg{grid-row:span 2;color:var(--olive)}
+.license-upload strong{font-size:11px;color:#4a5940}
+.license-upload small{font-size:9px;color:#899382}
+.license-upload input{font-size:10px;color:#6f7c6b}
+.selected-file{font-weight:700;color:#526a43!important}
+.partner-application-form>.button-primary{margin-top:5px}
+.partner-privacy-note{display:flex;align-items:center;gap:7px;margin:14px 0 0;color:#8a9482;font-size:9px;line-height:1.6}
+.application-status-card{max-width:850px;margin:0 0 20px}
+.application-status-card h2{margin:13px 0 7px;font:700 20px Manrope;color:#35402f}
+.application-status-card p{font-size:11px;line-height:1.7;color:#788371}
+.application-status-card>small{font-size:9px;color:#899382}
+.form-error{color:#a15f58;font-size:10px}
+.form-success{color:#557647;font-size:10px}
+@media(max-width:650px){.partner-application-form{padding:18px}.partner-form-grid{grid-template-columns:1fr}.partner-form-wide{grid-column:auto}.partner-application-intro h1{font-size:35px;letter-spacing:-1.7px}}
