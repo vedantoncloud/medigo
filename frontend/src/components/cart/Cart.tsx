@@ -1,4 +1,3 @@
-import React from 'react';
 import { useCart } from '../../context/CartContext';
 import { Trash2 } from 'lucide-react';
 
@@ -30,7 +29,7 @@ export const CartPage = () => {
           <div className="border-t pt-4">
             <div className="flex justify-between text-lg font-bold">
               <span>Subtotal</span>
-              <span>₹{subtotal.toFixed(2)}</span>
+              <span>{subtotal === null ? 'Price on request' : `₹${subtotal.toFixed(2)}`}</span>
             </div>
             <button className="bg-primary text-white px-6 py-3 rounded-xl w-full mt-4 font-bold">Proceed to Checkout</button>
           </div>
