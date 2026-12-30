@@ -241,3 +241,12 @@ button:disabled{opacity:.58;cursor:not-allowed}
 
 .pharmacy-profile-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pharmacy-profile-actions .button-secondary{font-size:9px;padding:9px 12px}
+
+
+/* Checkout preparation actions */
+.checkout-actions{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;margin-top:22px}
+.checkout-actions .continue-link{margin:0;padding:12px 8px;font-size:11px;font-weight:700}
+.checkout-actions .button-primary{min-height:44px}
+.setup-callout ul{list-style:disc}
+.setup-callout li{padding:1px 0}
+@media(max-width:520px){.checkout-actions{align-items:stretch;flex-direction:column-reverse;gap:8px}.checkout-actions .button-primary,.checkout-actions .continue-link{width:100%;justify-content:center}.checkout-actions .continue-link{padding:12px}}
