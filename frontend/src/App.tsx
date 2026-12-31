@@ -35,8 +35,17 @@ const PRODUCTS: Product[] = [
 
 const categories = ['All items', 'Fever & pain', 'Wellness', 'Everyday care', 'Prescription'];
 
+function parseSavedIds(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return [...new Set(parsed.filter((value): value is string => typeof value === 'string' && value.trim().length > 0))].slice(0, 200);
+  } catch { return []; }
+}
+
 function readSavedIds(): string[] {
-  try { const raw = localStorage.getItem('medigo-saved-v1'); return raw ? JSON.parse(raw) as string[] : []; }
+  try { return parseSavedIds(localStorage.getItem('medigo-saved-v1')); }
   catch { return []; }
 }
 
@@ -477,6 +486,7 @@ function AppFrame() {
   useEffect(()=>{try{localStorage.setItem('medigo-cart-v2',JSON.stringify(cart));}catch{/* Cart remains available for this session if storage is blocked. */}},[cart]);
   useEffect(()=>{const syncCart=(event:StorageEvent)=>{if(event.key==='medigo-cart-v2'||event.key===null)setCart(parseCart(event.newValue));};window.addEventListener('storage',syncCart);return()=>window.removeEventListener('storage',syncCart);},[]);
   useEffect(()=>{try{localStorage.setItem('medigo-saved-v1',JSON.stringify(savedIds));}catch{/* Saved items remain available for this session if storage is blocked. */}},[savedIds]);
+  useEffect(()=>{const syncSaved=(event:StorageEvent)=>{if(event.key==='medigo-saved-v1'||event.key===null)setSavedIds(parseSavedIds(event.newValue));};window.addEventListener('storage',syncSaved);return()=>window.removeEventListener('storage',syncSaved);},[]);
   useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const load=async()=>{const {data,error}=await supabase.from('medicines').select('id,name,brand,strength,category,description,requires_prescription,image_url,image_source_url,product_source_url,is_active').eq('is_active',true).order('name');if(!active||error||!data?.length)return;setProducts(data.map((item:any)=>({id:item.id,name:item.name,brand:item.brand||'Generic',strength:item.strength||'Pack details to be confirmed',category:item.category||'Everyday care',prescription:Boolean(item.requires_prescription),description:item.description||'Product details will be confirmed by the dispensing pharmacy.',price:null,art:'art-sage',imageUrl:item.image_url||undefined,imageSourceUrl:item.image_source_url||item.product_source_url||undefined})));};void load();return()=>{active=false;};},[]);
   useEffect(()=>{if(!isSupabaseConfigured){setAuthReady(true);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setAuthReady(true);});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
   const addToCart=(product:Product)=>setCart(prev=>{const found=prev.find(x=>x.id===product.id);if(found)return prev.map(x=>x.id===product.id?{...x,quantity:Math.min(50,x.quantity+1)}:x);return [...prev,{...product,quantity:1}];});
