@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Activity, ArrowRight, Building2, ChevronDown, ChevronRight, Clock3, FileText,
+  Activity, ArrowRight, Building2, ChevronDown, ChevronRight, FileText,
   Bookmark, Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
   Lock, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, X
 } from 'lucide-react';
@@ -240,33 +240,78 @@ function ProductCard({ product, onAdd, savedIds, onToggleSaved }: { product: Pro
   </article>;
 }
 
-function SectionHeading({ eyebrow, title, copy, link }: { eyebrow: string; title: string; copy?: string; link?: string }) {
-  return <div className="section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{copy && <p>{copy}</p>}</div>{link && <Link to="/catalog" className="text-link">{link}<ArrowRight size={16} /></Link>}</div>;
-}
 
 function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
   const featured = products.slice(0, 8);
-  return <main>
-    <section className="hero-section"><div className="hero-grid">
-      <div className="hero-copy"><div className="hero-kicker"><span className="pulse-dot" /> EVERYDAY HEALTH ESSENTIALS, MADE CLEAR</div>
-        <h1>Good health,<br /><em>closer to home.</em></h1>
-        <p>Find everyday health essentials and connect with nearby pharmacies. A simpler way to manage your medicine needs.</p>
-        <form className="hero-search" onSubmit={e => { e.preventDefault(); window.location.href = '/catalog'; }}><Search size={20} /><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search by medicine or brand" /><button type="submit">Search <ArrowRight size={16} /></button></form>
-        <div className="hero-proof"><span><ShieldCheck size={16} /> Pharmacy-led care</span><span><PackageCheck size={16} /> Clear order updates</span></div>
+  const categoryCopy: Record<string,string> = {
+    'Fever & pain':'Everyday relief essentials',
+    'Cold & allergy':'Seasonal care and comfort',
+    'Digestive health':'Gut and hydration essentials',
+    'Wellness':'Vitamins and daily wellness',
+    'Everyday care':'First aid and personal care',
+    'Skin & hair':'Care for skin and hair',
+    'Prescription':'Prescription-led medicines'
+  };
+  return <main className="premium-home">
+    <section className="premium-hero">
+      <div className="premium-hero-noise" />
+      <div className="premium-hero-inner">
+        <div className="premium-hero-copy">
+          <div className="premium-eyebrow"><span className="premium-live-dot" /> A MORE THOUGHTFUL PHARMACY EXPERIENCE</div>
+          <h1>Healthcare,<br/><em>with clarity.</em></h1>
+          <p>Discover everyday essentials, understand what is inside each pack, and connect with pharmacy-led care — without the guesswork.</p>
+          <form className="premium-search" onSubmit={e=>{e.preventDefault();window.location.href='/catalog';}}>
+            <Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search a medicine, brand or ingredient…" aria-label="Search medicines, brands or ingredients"/><button type="submit">Explore <ArrowRight size={17}/></button>
+          </form>
+          <div className="premium-hero-meta"><span><ShieldCheck size={15}/> Transparent product details</span><span><PackageCheck size={15}/> Pharmacy-led fulfilment</span></div>
+          <div className="premium-shortcuts"><Link to="/catalog">Browse catalogue <ArrowRight size={15}/></Link><Link to="/partner/apply">I'm a pharmacy <ArrowRight size={15}/></Link></div>
+        </div>
+        <div className="premium-hero-art" aria-label="Featured healthcare essentials">
+          <div className="premium-art-orbit orbit-one"/><div className="premium-art-orbit orbit-two"/>
+          <div className="premium-art-label"><span>MEDIGO / 01</span><strong>Care, considered.</strong></div>
+          <div className="premium-art-main"><img src="https://www.bbassets.com/media/uploads/p/l/1200006505-4_1-crocin-advance-500mg-tablet.jpg" alt="Crocin Advance pack reference" loading="eager" decoding="async"/><span>EVERYDAY ESSENTIALS</span></div>
+          <div className="premium-art-float float-vitamin"><img src="https://www.delmeds.com/cdn/shop/files/Evion_400_Vitamin_E_Capsule_New.jpg" alt="Evion 400 pack reference" loading="lazy" decoding="async"/><span>WELLNESS</span></div>
+          <div className="premium-art-float float-ors"><img src="https://cureka-static.s3.ap-south-1.amazonaws.com/Uploads/2024/12/32.jpg" alt="ORS powder pack reference" loading="lazy" decoding="async"/><span>HYDRATION</span></div>
+          <div className="premium-art-stamp"><ShieldCheck size={18}/><span><strong>Know what you choose</strong><small>Product details, made clearer</small></span></div>
+        </div>
       </div>
-      <div className="hero-visual hero-product-scene"><div className="hero-product-glow" /><div className="hero-product-card hero-product-main"><img src="https://www.bbassets.com/media/uploads/p/l/1200006505-4_1-crocin-advance-500mg-tablet.jpg" alt="Crocin Advance product pack" loading="eager" decoding="async" /><div><span>EVERYDAY ESSENTIALS</span><strong>Care, thoughtfully curated.</strong></div></div><div className="hero-product-card hero-product-side"><img src="https://www.delmeds.com/cdn/shop/files/Evion_400_Vitamin_E_Capsule_New.jpg" alt="Evion 400 product pack" loading="lazy" decoding="async" /><div><span>WELLNESS</span><strong>Know what you choose.</strong></div></div><div className="hero-product-card hero-product-mini"><img src="https://cureka-static.s3.ap-south-1.amazonaws.com/Uploads/2024/12/32.jpg" alt="ORS sachet product pack" loading="lazy" decoding="async" /><div><span>DAILY CARE</span><strong>Simple essentials.</strong></div></div><div className="hero-product-note"><span><ShieldCheck size={17}/></span><div><strong>Pharmacy-led fulfilment</strong><small>Availability confirmed before ordering</small></div></div></div>
-    </div></section>
-    <section className="benefit-strip"><div><ShieldCheck /><span><strong>Pharmacy-led</strong><small>Responsible medicine fulfilment</small></span></div><div><Clock3 /><span><strong>Clear updates</strong><small>Know what happens next</small></span></div><div><MapPin /><span><strong>Local network</strong><small>Pharmacy onboarding in progress</small></span></div><div><Heart /><span><strong>Care-first</strong><small>Designed around your needs</small></span></div></section>
-    <section className="content-section"><SectionHeading eyebrow="EXPLORE THE CATALOGUE" title="Everyday care, made simpler." copy="Explore 100 demo catalogue listings across everyday care, wellness and prescription categories. Pack artwork is illustrative; final product, price and availability require pharmacy confirmation." link="View all products" />
-      <div className="category-row">{categories.slice(1).map((c,i)=><Link key={c} to={`/catalog?category=${encodeURIComponent(c)}`} className="category-chip"><span className={`category-icon ci-${i}`}>{i===0?<Activity size={18}/>:i===1?<Sparkles size={18}/>:i===2?<Heart size={18}/>:<ShieldCheck size={18}/>}</span>{c}<ChevronRight size={15}/></Link>)}</div>
-      <div className="product-grid">{featured.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div>
+      <div className="premium-hero-bottom"><span>DISCOVER</span><span>UNDERSTAND</span><span>CONNECT WITH CARE</span><span>01 — 03</span></div>
     </section>
-    <section className="how-section" id="how-it-works"><div className="how-intro"><span className="eyebrow">HOW MEDIGO WORKS</span><h2>From search to support,<br /><em>without the guesswork.</em></h2><p>We help you discover local pharmacy options and keep each step clear. No unverified stock promises.</p></div><div className="how-steps"><div><b>01</b><span className="step-icon"><Search /></span><h3>Find what you need</h3><p>Search the catalogue and review product details.</p></div><div><b>02</b><span className="step-icon"><StoreIcon /></span><h3>Confirm with a pharmacy</h3><p>Price, stock and prescription requirements are checked.</p></div><div><b>03</b><span className="step-icon"><PackageCheck /></span><h3>Follow your order</h3><p>Receive clear updates after an order is accepted.</p></div></div></section>
-    <section className="care-banner"><div><span className="eyebrow">A BETTER WAY TO STAY ON TOP OF CARE</span><h2>Small steps. Better care.</h2><p>Explore the catalogue and connect with a pharmacy when you are ready.</p><Link to="/catalog" className="button-primary">Explore catalogue <ArrowRight size={17}/></Link></div><div className="care-illustration"><div className="care-circle"><Heart size={46}/></div><span className="care-spark spark-a">✳</span><span className="care-spark spark-b">✦</span></div></section>
+
+    <section className="premium-trust-row">
+      <div><span className="trust-icon"><ShieldCheck/></span><span><strong>Pharmacy-led</strong><small>Responsible fulfilment pathway</small></span></div>
+      <div><span className="trust-icon"><ScanEyeIcon/></span><span><strong>Know the label</strong><small>Ingredient details where verified</small></span></div>
+      <div><span className="trust-icon"><Heart/></span><span><strong>Care-first design</strong><small>Clear, accessible information</small></span></div>
+      <div><span className="trust-icon"><Lock/></span><span><strong>Privacy-conscious</strong><small>Private account and prescription flows</small></span></div>
+    </section>
+
+    <section className="premium-categories">
+      <div className="premium-section-heading"><div><span className="premium-kicker">FIND YOUR WAY</span><h2>Care starts with<br/><em>the right category.</em></h2></div><p>Explore the catalogue by need. Product suitability and prescription status should always be confirmed with a registered pharmacist.</p></div>
+      <div className="premium-category-grid">{categories.slice(1).map((c,i)=><Link key={c} to={`/catalog?category=${encodeURIComponent(c)}`} className={`premium-category-card premium-category-${i+1}`}><span className="premium-category-number">0{i+1}</span><span className="premium-category-symbol">{i===0?<Activity/>:i===1?<Sparkles/>:i===2?<Heart/>:i===3?<ShieldCheck/>:<Pill/>}</span><strong>{c}</strong><small>{categoryCopy[c]||'Explore curated essentials'}</small><span className="premium-category-arrow"><ArrowRight size={17}/></span></Link>)}</div>
+    </section>
+
+    <section className="premium-featured">
+      <div className="premium-section-heading"><div><span className="premium-kicker">THE MEDIGO EDIT</span><h2>Everyday essentials,<br/><em>made easier to explore.</em></h2></div><Link to="/catalog" className="premium-outline-link">View all products <ArrowRight size={16}/></Link></div>
+      <div className="product-grid premium-product-grid">{featured.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div>
+      <p className="premium-catalog-note"><ShieldCheck size={15}/> This is a demonstration catalogue. Images marked as illustrative are not actual medicine packs. Prices, stock and suitability are not confirmed until a licensed pharmacy reviews the product.</p>
+    </section>
+
+    <section className="premium-label-story">
+      <div className="label-story-visual"><div className="label-story-card label-front"><span>FRONT OF PACK</span><div className="label-mock-pack"><b>MEDICINE</b><strong>Clear product<br/>information.</strong><small>Exact pack match required</small></div></div><div className="label-story-card label-back"><span>BACK OF PACK</span><div className="label-lines"><b>COMPOSITION</b><i/><i/><i/><b>MANUFACTURER</b><i/><i/><b>WARNINGS</b><i/><i/></div></div><div className="label-story-orbit"/></div>
+      <div className="label-story-copy"><span className="premium-kicker">LOOK BEYOND THE FRONT</span><h2>Read the label.<br/><em>Know the details.</em></h2><p>Medicine information should be more than a product name. Our product pages are being built to show the front and back of the exact pack, active ingredients, manufacturer details and source references whenever verified data is available.</p><ul><li><ShieldCheck size={16}/> Front and back pack references</li><li><ShieldCheck size={16}/> Active ingredients and strengths</li><li><ShieldCheck size={16}/> Manufacturer and source details</li></ul><Link to="/catalog" className="premium-dark-link">Explore product details <ArrowRight size={16}/></Link></div>
+    </section>
+
+    <section className="premium-how">
+      <div className="premium-section-heading"><div><span className="premium-kicker">A CLEARER JOURNEY</span><h2>Three steps.<br/><em>No guesswork.</em></h2></div><p>MediGo is being built around clarity at every step — from discovering a product to confirming it with a pharmacy.</p></div>
+      <div className="premium-journey"><article><span>01 / DISCOVER</span><Search/><h3>Find what you need</h3><p>Search by medicine name, brand, strength or category.</p></article><article><span>02 / UNDERSTAND</span><ScanEyeIcon/><h3>Review product details</h3><p>Check pack references, composition and prescription notes when verified.</p></article><article><span>03 / CONNECT</span><Building2/><h3>Confirm with a pharmacy</h3><p>A licensed pharmacy must confirm stock, price and fulfilment before an order.</p></article></div>
+    </section>
+
+    <section className="premium-bottom-cta"><div><span className="premium-kicker">CARE, CLOSER TO HOME</span><h2>A better way to<br/><em>stay informed.</em></h2><p>Explore the catalogue and discover a more considered pharmacy experience.</p><Link to="/catalog" className="premium-light-link">Explore MediGo <ArrowRight size={17}/></Link></div><div className="cta-orb"><span>MG</span><i/><b/></div></section>
   </main>;
 }
 
-function StoreIcon() { return <Pill />; }
+function ScanEyeIcon(){return <Activity/>;}
+
 
 function Catalog({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; setQuery: (value: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
   const [searchParams] = useSearchParams();
@@ -277,7 +322,7 @@ function Catalog({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: 
   const [withImageOnly, setWithImageOnly] = useState(false);
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = useMemo(() => {
-    const matching = products.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (!withImageOnly || Boolean(p.imageUrl)) && (p.name + p.brand + p.category + p.strength + p.description).toLowerCase().includes(normalizedQuery));
+    const matching = products.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (!withImageOnly || Boolean(p.frontImageUrl || p.imageUrl)) && (p.name + p.brand + p.category + p.strength + p.description + (p.composition||'') + (p.excipients||'') + (p.manufacturer||'')).toLowerCase().includes(normalizedQuery));
     return [...matching].sort((a,b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'category' ? a.category.localeCompare(b.category) || a.name.localeCompare(b.name) : 0);
   }, [category, rxOnly, withImageOnly, normalizedQuery, products, sort]);
   return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Browse products. Pharmacy confirms the final price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>of {products.length} catalogue items</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><h3>Refine results</h3><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><label className="check-filter"><input type="checkbox" checked={withImageOnly} onChange={e=>setWithImageOnly(e.target.checked)}/> Product photo reference</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> of {products.length} listings</span><div className="catalog-toolbar-actions"><span className="demo-label"><span/> Demo catalogue · stock not live</span><label className="sort-control">Sort <select value={sort} onChange={e=>setSort(e.target.value)}><option value="featured">Recommended</option><option value="name">Name: A–Z</option><option value="category">Category</option></select></label></div></div>{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);setWithImageOnly(false);setQuery('');}}>Clear all filters</button></div>}</div></div></main>;
@@ -423,14 +468,16 @@ function MedicineCatalogManager({items,onChange}:{items:any[];onChange:(items:an
   const save=async(event:FormEvent)=>{
     event.preventDefault();
     const validUrl=(value:string)=>/^https?:\/\/\S+$/i.test(value.trim());
-    if(!validUrl(productSourceUrl)|| (imageUrl.trim()&&(!validUrl(imageUrl)||!validUrl(imageSourceUrl))) || (backImageUrl.trim()&&(!validUrl(backImageUrl)||!validUrl(backImageSourceUrl))) || ((composition.trim()||imageUrl.trim()||backImageUrl.trim())&&!validUrl(labelSourceUrl))){setError('Add valid product and label source URLs. Every pack image needs its own source reference.');return;}
+    if(!validUrl(productSourceUrl)|| (imageUrl.trim()&&!validUrl(imageSourceUrl)) || (backImageUrl.trim()&&!validUrl(backImageSourceUrl)) || ((composition.trim()||imageUrl.trim()||backImageUrl.trim())&&!validUrl(labelSourceUrl))){setError('Add valid product and label source URLs. Every pack image needs its own source reference.');return;}
     setBusy(true);setError('');setMessage('');
+    let frontUrl=imageUrl.trim();
+    let backUrl=backImageUrl.trim();
     const {data,error}=await supabase.from('medicines').insert({
       name:name.trim(),brand:brand.trim()||null,generic_name:genericName.trim()||null,
       strength:strength.trim()||null,dosage_form:dosageForm.trim()||null,pack_size:packSize.trim()||null,
       category,description:description.trim(),requires_prescription:requiresPrescription,
-      image_url:imageUrl.trim()||null,image_source_url:imageSourceUrl.trim()||null,
-      front_image_url:imageUrl.trim()||null,back_image_url:backImageUrl.trim()||null,
+      image_url:frontUrl||null,image_source_url:imageSourceUrl.trim()||null,
+      front_image_url:frontUrl||null,back_image_url:backUrl||null,
       front_image_source_url:imageSourceUrl.trim()||null,back_image_source_url:backImageSourceUrl.trim()||null,
       composition:composition.trim()||null,excipients:excipients.trim()||null,manufacturer:manufacturer.trim()||null,label_source_url:labelSourceUrl.trim()||null,
       product_source_url:productSourceUrl.trim(),price:null,mrp:null,price_source_url:null,
