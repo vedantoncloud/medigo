@@ -70,3 +70,12 @@ MediGo is a **development preview**, not an operating pharmacy or live ordering 
 ## Release gates
 
 Before public launch: secure pharmacy onboarding and licence verification, verified product/price data, owner/non-owner RLS tests with separate accounts, end-to-end prescription and order tests, payment/delivery partner integration, privacy and regulatory review, accessibility and browser QA, monitoring, backups and incident procedures.
+
+
+## Medicine packaging and label gallery
+
+- Apply `database/medicine_label_gallery.sql` after the production bootstrap and hardening scripts.
+- Product details support separate front-pack and back-label images, active ingredient composition, excipients, manufacturer, and authoritative label source links.
+- Each image must match the exact medicine, strength, dosage form and pack size; record its source and confirm reuse rights before publishing.
+- Composition must be transcribed from the matching manufacturer label or another authoritative source. Do not infer ingredients from a brand name or a similar formulation.
+- Existing single-image records are retained as front-image references. Missing back labels and unverified compositions are explicitly shown as pending rather than fabricated.
