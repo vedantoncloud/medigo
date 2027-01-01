@@ -211,8 +211,9 @@ function Header({ count, savedCount, query, setQuery, signedIn }: { count: numbe
 
 function ProductArt({ product }: { product: Product }) {
   const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => { setImageFailed(false); }, [product.id, product.imageUrl]);
   if (product.imageUrl && !imageFailed) return <div className="product-art product-photo-wrap"><img className="product-photo" src={product.imageUrl} alt={`${product.name} product packaging`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></div>;
-  return <div className={`product-art ${product.art}`} aria-label="Illustrative product artwork">
+  return <div className={`product-art ${product.art}`} role="img" aria-label={`Illustrative demo artwork for ${product.name}, not a photograph of the medicine pack`}>
     <div className="art-shadow" /><div className="art-pack"><span className="art-brand">{product.brand}</span><span className="art-name">{product.name}</span><span className="art-strength">{product.strength.split(' · ')[0]}</span><span className="art-line" /></div>
     <span className="art-caption">DEMO ART</span>
   </div>;
