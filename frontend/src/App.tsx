@@ -435,9 +435,9 @@ function MedicineCatalogManager({items,onChange}:{items:any[];onChange:(items:an
       composition:composition.trim()||null,excipients:excipients.trim()||null,manufacturer:manufacturer.trim()||null,label_source_url:labelSourceUrl.trim()||null,
       product_source_url:productSourceUrl.trim(),price:null,mrp:null,price_source_url:null,
       price_verified_at:null,is_active:true
-    }).select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,is_active').single();
+    }).select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,front_image_url,back_image_url,front_image_source_url,back_image_source_url,composition,excipients,manufacturer,label_source_url,is_active').single();
     if(error)setError(error.message);
-    else{onChange([...items,data].sort((a,b)=>a.name.localeCompare(b.name)));setName('');setBrand('');setGenericName('');setStrength('');setDosageForm('');setPackSize('');setDescription('');setRequiresPrescription(false);setImageUrl('');setImageSourceUrl('');setProductSourceUrl('');setMessage('Medicine added to the active catalogue. Pharmacy-specific pricing remains unset.');}
+    else{onChange([...items,data].sort((a,b)=>a.name.localeCompare(b.name)));setName('');setBrand('');setGenericName('');setStrength('');setDosageForm('');setPackSize('');setDescription('');setRequiresPrescription(false);setImageUrl('');setImageSourceUrl('');setBackImageUrl('');setBackImageSourceUrl('');setComposition('');setExcipients('');setManufacturer('');setLabelSourceUrl('');setProductSourceUrl('');setMessage('Medicine added to the active catalogue. Pharmacy-specific pricing remains unset.');}
     setBusy(false);
   };
   const toggleActive=async(item:any)=>{
