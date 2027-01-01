@@ -607,7 +607,7 @@ function AppFrame() {
   const addToCart=(product:Product)=>setCart(prev=>{const found=prev.find(x=>x.id===product.id);if(found)return prev.map(x=>x.id===product.id?{...x,quantity:Math.min(50,x.quantity+1)}:x);return [...prev,{...product,quantity:1}];});
   const count=cart.reduce((n,x)=>n+x.quantity,0);
   const toggleSaved=(id:string)=>setSavedIds(current=>current.includes(id)?current.filter(item=>item!==id):[...current,id]);
-  return <div className="app-shell"><Header count={count} savedCount={savedIds.length} query={query} setQuery={setQuery} signedIn={Boolean(session)}/><div className="environment-banner"><span/> Preview catalogue — live prices, pharmacy stock and order placement are not enabled.</div><Routes>
+  return <div className="app-shell"><a className="skip-link" href="#main-content">Skip to main content</a><Header count={count} savedCount={savedIds.length} query={query} setQuery={setQuery} signedIn={Boolean(session)}/><div className="environment-banner"><span/> Preview catalogue — live prices, pharmacy stock and order placement are not enabled.</div><div id="main-content" tabIndex={-1}><Routes>
     <Route path="/" element={<Home onAdd={addToCart} query={query} setQuery={setQuery} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
     <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
     <Route path="/saved" element={<SavedPage savedIds={savedIds} onAdd={addToCart} onToggleSaved={toggleSaved} products={products}/>}/>
@@ -621,7 +621,7 @@ function AppFrame() {
     <Route path="/pharmacy" element={<Workspace kind="pharmacy" session={session}/>}/>
     <Route path="/admin" element={<Workspace kind="admin" session={session}/>}/>
     <Route path="*" element={<main className="page-wrap empty-state"><h2>Page not found</h2><Link to="/">Return home</Link></main>}/>
-  </Routes><Footer/></div>;
+  </Routes></div><Footer/></div>;
 }
 
 export default function App() {
