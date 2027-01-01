@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Activity, ArrowRight, Building2, ChevronDown, ChevronRight, Clock3, FileText,
+  Activity, ArrowRight, Building2, ChevronDown, ChevronRight, FileText,
   Bookmark, Heart, MapPin, Menu, Minus, PackageCheck, Pill, Plus, Search,
   Lock, ShieldCheck, ShoppingBag, Sparkles, Trash2, UserRound, X
 } from 'lucide-react';
@@ -240,9 +240,6 @@ function ProductCard({ product, onAdd, savedIds, onToggleSaved }: { product: Pro
   </article>;
 }
 
-function SectionHeading({ eyebrow, title, copy, link }: { eyebrow: string; title: string; copy?: string; link?: string }) {
-  return <div className="section-heading"><div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2>{copy && <p>{copy}</p>}</div>{link && <Link to="/catalog" className="text-link">{link}<ArrowRight size={16} /></Link>}</div>;
-}
 
 function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
   const featured = products.slice(0, 8);
@@ -315,7 +312,6 @@ function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { o
 
 function ScanEyeIcon(){return <Activity/>;}
 
-function StoreIcon() { return <Pill />; }
 
 function Catalog({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; setQuery: (value: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
   const [searchParams] = useSearchParams();
