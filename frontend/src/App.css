@@ -308,3 +308,14 @@ button:disabled{opacity:.58;cursor:not-allowed}
 #main-content{outline:none}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:760px){.skip-link{top:8px;left:8px}.header-inner{gap:12px}.header-actions{gap:12px}}
+
+
+/* Catalogue refinement controls */
+.filter-panel h3:not(:first-child){margin-top:2px}
+.check-filter{min-height:34px;cursor:pointer;line-height:1.4}
+.check-filter input{width:15px;height:15px;flex:none;cursor:pointer}
+.catalog-toolbar-actions{display:flex;align-items:center;justify-content:flex-end;gap:16px;flex-wrap:wrap}
+.sort-control{display:inline-flex;align-items:center;gap:8px;color:#75806e;font-size:10px}
+.sort-control select{min-height:36px;border:1px solid #e3e8dc;border-radius:9px;background:#fff;padding:0 30px 0 10px;color:#46523e;font:600 10px 'DM Sans',sans-serif;cursor:pointer}
+.sort-control select:focus-visible{outline:3px solid #8ba94c;outline-offset:2px}
+@media(max-width:650px){.catalog-toolbar-actions{width:100%;justify-content:space-between;gap:9px}.results-toolbar{align-items:flex-start;flex-direction:column;gap:10px}.sort-control select{max-width:165px}}
