@@ -768,24 +768,51 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
 function Account({ session }: { session: any }) {
   const navigate=useNavigate();
   const [orders,setOrders]=useState<any[]>([]);
+  const [orderEvents,setOrderEvents]=useState<Record<string,any[]>>({});
+  const [expandedOrder,setExpandedOrder]=useState<string|null>(null);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
+  const statusLabels:Record<string,string>={prescription_required:'Prescription required',requested:'Request received',pharmacy_accepted:'Pharmacy accepted',prescription_verified:'Prescription verified',preparing:'Being prepared',ready_for_pickup:'Ready for pickup',out_for_delivery:'Out for delivery',delivered:'Delivered',cancelled:'Cancelled',rejected:'Not accepted'};
   useEffect(()=>{
     if(!session||!isSupabaseConfigured){setLoading(false);return;}
     let active=true;
     const load=async()=>{
-      const {data,error}=await supabase.from('orders').select('id,status,total_amount,created_at').eq('customer_id',session.user.id).order('created_at',{ascending:false}).limit(25);
+      const {data,error}=await supabase.from('orders').select('id,status,total_amount,created_at,updated_at').eq('customer_id',session.user.id).order('created_at',{ascending:false}).limit(25);
       if(!active)return;
-      if(error)setError('Order history is temporarily unavailable.');
-      else setOrders(data??[]);
+      if(error){setError('Order history is temporarily unavailable.');setLoading(false);return;}
+      const nextOrders=data??[];
+      setOrders(nextOrders);
+      if(nextOrders.length){
+        const {data:events,error:eventError}=await supabase.from('order_events').select('id,order_id,status,created_at').in('order_id',nextOrders.map((order:any)=>order.id)).order('created_at',{ascending:true});
+        if(!active)return;
+        if(eventError){setError('Order history is available, but the detailed timeline could not be loaded.');}
+        else{
+          const grouped:Record<string,any[]>={};
+          (events??[]).forEach((event:any)=>{(grouped[event.order_id]??=[]).push(event);});
+          setOrderEvents(grouped);
+          setError('');
+        }
+      }else{setOrderEvents({});setError('');}
       setLoading(false);
     };
     void load();
-    const channel=supabase.channel(`customer-orders-${session.user.id}`).on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:`customer_id=eq.${session.user.id}`},()=>{void load();}).subscribe();
+    const channel=supabase.channel(`customer-orders-${session.user.id}`)
+      .on('postgres_changes',{event:'*',schema:'public',table:'orders',filter:`customer_id=eq.${session.user.id}`},()=>{void load();})
+      .on('postgres_changes',{event:'*',schema:'public',table:'order_events'},()=>{void load();})
+      .subscribe();
     return()=>{active=false;void supabase.removeChannel(channel);};
   },[session]);
   if(!session)return <main className="page-wrap empty-state"><UserRound/><h2>Sign in to view your account</h2><Link to="/login" className="button-primary">Sign in</Link></main>;
-  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">YOUR MEDIGO ACCOUNT</span><h1>Welcome back.</h1><p>{session.user.email}</p></div><button className="button-secondary" onClick={async()=>{await supabase.auth.signOut();navigate('/');}}>Sign out</button></div><section className="workspace-pending account-orders"><div className="account-orders-head"><div><PackageCheck/><h2>Your orders</h2></div><span className="live-pill"><i/> Live updates</span></div>{loading?<p>Loading your order history…</p>:error?<p role="alert">{error}</p>:orders.length===0?<p>No orders yet. Once a verified pharmacy accepts an order, its status and updates will appear here.</p>:<div className="account-order-list">{orders.map(order=><article key={order.id} className="account-order-row"><div><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{order.status.replaceAll('_',' ')}</span><strong>₹{Number(order.total_amount).toFixed(2)}</strong></article>)}</div>}</section></main>;
+  return <main className="page-wrap"><div className="workspace-header"><div><span className="eyebrow">YOUR MEDIGO ACCOUNT</span><h1>Welcome back.</h1><p>{session.user.email}</p></div><button className="button-secondary" onClick={async()=>{await supabase.auth.signOut();navigate('/');}}>Sign out</button></div><section className="workspace-pending account-orders"><div className="account-orders-head"><div><PackageCheck/><h2>Your orders</h2></div><span className="live-pill"><i/> Live updates</span></div>{loading?<p>Loading your order history…</p>:error&&orders.length===0?<p role="alert">{error}</p>:orders.length===0?<p>No orders yet. Once a verified pharmacy accepts an order, its status and updates will appear here.</p>:<div className="account-order-list">{orders.map(order=>{
+    const events=orderEvents[order.id]??[];
+    const timeline=events.length?events:[{id:`fallback-${order.id}`,status:order.status,created_at:order.updated_at||order.created_at}];
+    const expanded=expandedOrder===order.id;
+    return <article key={order.id} className="account-order-card">
+      <div className="account-order-row"><div><strong>Order #{String(order.id).slice(0,8).toUpperCase()}</strong><small>{new Date(order.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</small></div><span className={`order-status status-${order.status}`}>{statusLabels[order.status]||order.status.replaceAll('_',' ')}</span><strong>₹{Number(order.total_amount).toFixed(2)}</strong></div>
+      <button type="button" className="order-timeline-toggle" aria-expanded={expanded} onClick={()=>setExpandedOrder(expanded?null:order.id)}>{expanded?'Hide order updates':'View order updates'} <span>{expanded?'−':'+'}</span></button>
+      {expanded&&<ol className="order-timeline">{timeline.map((event:any,index:number)=><li key={event.id} className={index===timeline.length-1?'current':''}><span className="order-timeline-dot"/><div><strong>{statusLabels[event.status]||event.status.replaceAll('_',' ')}</strong><small>{new Date(event.created_at).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}</small></div></li>)}</ol>}
+    </article>;
+  })}</div>}{error&&orders.length>0&&<p role="status" className="order-history-note">{error}</p>}</section></main>;
 }
 
 function Footer() {
