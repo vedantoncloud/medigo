@@ -223,7 +223,7 @@ function readCart(): CartLine[] {
 }
 
 function Brand() {
-  return <Link to="/" className="brand" aria-label="MediGo home"><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" role="presentation"><path d="M20 3.5 34 11.5v17L20 36.5 6 28.5v-17L20 3.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10.5 20h5l3-7 4.2 14 3.2-7h4.1" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span>Medi<span>Go</span><small>CARE, CLOSER.</small></span></Link>;
+  return <Link to="/" className="brand" aria-label="MediGo home"><span className="brand-mark" aria-hidden="true"><img src="/brand/medigo-mark.svg" alt="" /></span><span>Medi<span>Go</span><small>CARE, CLOSER.</small></span></Link>;
 }
 
 function Header({ count, savedCount, query, setQuery, signedIn }: { count: number; savedCount: number; query: string; setQuery: (value: string) => void; signedIn: boolean }) {
