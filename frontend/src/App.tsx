@@ -32,6 +32,34 @@ type Product = {
 };
 type CartLine = Product & { quantity: number };
 
+// Symptom terms are discovery shortcuts only. They never diagnose or recommend treatment.
+const SEARCH_INTENTS: { terms: string[]; category: string; label: string }[] = [
+  { terms: ['fever', 'temperature', 'high temperature', 'bukhar', 'बुखार'], category: 'Fever & pain', label: 'Fever' },
+  { terms: ['headache', 'head ache', 'migraine', 'body pain', 'body ache', 'toothache', 'दर्द'], category: 'Fever & pain', label: 'Pain' },
+  { terms: ['cold', 'common cold', 'sardi', 'सर्दी', 'runny nose', 'sneezing', 'blocked nose', 'nasal congestion'], category: 'Cold & allergy', label: 'Cold & allergy' },
+  { terms: ['cough', 'khansi', 'खांसी', 'sore throat', 'throat irritation'], category: 'Cold & allergy', label: 'Cough & throat' },
+  { terms: ['acidity', 'heartburn', 'gas', 'bloating', 'indigestion', 'अपच'], category: 'Digestive health', label: 'Digestive health' },
+  { terms: ['loose motion', 'diarrhoea', 'diarrhea', 'dehydration', 'electrolyte', 'ors'], category: 'Digestive health', label: 'Hydration & digestive health' },
+  { terms: ['vitamin', 'nutrition', 'supplement', 'weakness'], category: 'Wellness', label: 'Wellness' },
+  { terms: ['rash', 'skin', 'hair', 'itching'], category: 'Skin & hair', label: 'Skin & hair' },
+  { terms: ['wound', 'cut', 'bandage', 'first aid'], category: 'Everyday care', label: 'Everyday care' }
+];
+
+function matchesCatalogueSearch(product: Product, query: string): boolean {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) return true;
+  const searchable = [product.name, product.brand, product.category, product.strength, product.description, product.composition || '', product.excipients || '', product.manufacturer || ''].join(' ').toLowerCase();
+  if (searchable.includes(normalized)) return true;
+  const tokens = normalized.split(/\\s+/).filter(token => token.length > 1);
+  if (tokens.some(token => searchable.includes(token))) return true;
+  return SEARCH_INTENTS.some(intent => intent.category.toLowerCase() === product.category.toLowerCase() && intent.terms.some(term => normalized.includes(term)));
+}
+
+function getSearchIntentLabel(query: string): string | null {
+  const normalized = query.trim().toLowerCase();
+  return SEARCH_INTENTS.find(intent => intent.terms.some(term => normalized.includes(term)))?.label || null;
+}
+
 const PRODUCTS: Product[] = [
   { id: 'crocin-advance-1', name: "Crocin Advance", brand: "Haleon", strength: "500 mg · Tablet", category: "Fever & pain", prescription: false, description: "Demo catalogue listing. Verify the exact pack, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-coral', tag: 'Everyday essential', imageUrl: 'https://i-cf65.ch-static.com/content/dam/cf-consumer-healthcare/panadol-reborn/en_IN/product-detail/180x219/Crocin-Advance-Pack_20May222.png?auto=format', imageSourceUrl: 'https://www.crocin.com/crocin-products-for-adult/crocin-advance-tablets/', frontImageUrl: 'https://i-cf65.ch-static.com/content/dam/cf-consumer-healthcare/panadol-reborn/en_IN/product-detail/180x219/Crocin-Advance-Pack_20May222.png?auto=format', frontImageSourceUrl: 'https://www.crocin.com/crocin-products-for-adult/crocin-advance-tablets/', composition: 'Each uncoated tablet contains Paracetamol IP 500 mg.', labelSourceUrl: 'https://www.crocin.com/content/dam/cf-consumer-healthcare/panadol/en_in/adult/productshots/pdfs/Crocin%20advance.pdf' },
   { id: 'dolo-650-2', name: "Dolo 650", brand: "Micro Labs", strength: "650 mg · Tablet", category: "Fever & pain", prescription: false, description: "Dolo 650 is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-blue', tag: 'Everyday essential' },
@@ -188,7 +216,7 @@ function readCart(): CartLine[] {
 }
 
 function Brand() {
-  return <Link to="/" className="brand" aria-label="MediGo home"><span className="brand-mark"><Plus size={19} strokeWidth={3} /></span><span>Medi<span>Go</span><small>CARE, CLOSER.</small></span></Link>;
+  return <Link to="/" className="brand" aria-label="MediGo home"><span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" role="presentation"><path d="M20 3.5 34 11.5v17L20 36.5 6 28.5v-17L20 3.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M10.5 20h5l3-7 4.2 14 3.2-7h4.1" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"/></svg></span><span>Medi<span>Go</span><small>CARE, CLOSER.</small></span></Link>;
 }
 
 function Header({ count, savedCount, query, setQuery, signedIn }: { count: number; savedCount: number; query: string; setQuery: (value: string) => void; signedIn: boolean }) {
@@ -201,7 +229,7 @@ function Header({ count, savedCount, query, setQuery, signedIn }: { count: numbe
       <Brand />
       <div className="location-pill"><MapPin size={15} /><span>Service area</span><strong>Coming soon</strong><ChevronDown size={14} /></div>
       <form className="header-search" onSubmit={e => { e.preventDefault(); navigate('/catalog'); }}>
-        <Search size={18} /><input ref={searchInputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search medicines, brands and health essentials" aria-label="Search catalogue" /><kbd>⌘ K</kbd>
+        <Search size={18} /><input ref={searchInputRef} value={query} onChange={e => setQuery(e.target.value)} placeholder="Search symptoms, medicines, brands or ingredients" aria-label="Search catalogue" /><kbd>⌘ K</kbd>
       </form>
       <div className="header-actions">
         <Link className="saved-link" to="/saved" aria-label={`Saved items, ${savedCount}`}><Bookmark size={19}/><span>Saved</span>{savedCount > 0 && <b>{savedCount}</b>}</Link>
@@ -243,6 +271,8 @@ function ProductCard({ product, onAdd, savedIds, onToggleSaved }: { product: Pro
 
 function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { onAdd: (p: Product) => void; query: string; setQuery: (s: string) => void; savedIds: string[]; onToggleSaved: (id: string) => void; products: Product[] }) {
   const featured = products.slice(0, 8);
+  const navigate = useNavigate();
+  const quickSearches = ['Fever', 'Cold', 'Cough', 'Headache', 'Acidity', 'ORS'];
   const categoryCopy: Record<string,string> = {
     'Fever & pain':'Everyday relief essentials',
     'Cold & allergy':'Seasonal care and comfort',
@@ -261,8 +291,10 @@ function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { o
           <h1>Healthcare,<br/><em>with clarity.</em></h1>
           <p>Discover everyday essentials, understand what is inside each pack, and connect with pharmacy-led care — without the guesswork.</p>
           <form className="premium-search" onSubmit={e=>{e.preventDefault();window.location.href='/catalog';}}>
-            <Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search a medicine, brand or ingredient…" aria-label="Search medicines, brands or ingredients"/><button type="submit">Explore <ArrowRight size={17}/></button>
+            <Search size={20}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Try fever, cold, cough, acidity or a medicine name…" aria-label="Search medicines, brands or ingredients"/><button type="submit">Explore <ArrowRight size={17}/></button>
           </form>
+          <div className="premium-search-suggestions" aria-label="Popular searches">{quickSearches.map(term=><button key={term} type="button" onClick={()=>{setQuery(term);navigate('/catalog');}}>{term}</button>)}</div>
+          <p className="premium-search-safety">Search helps you discover catalogue categories and products. It is not a diagnosis or a medicine recommendation.</p>
           <div className="premium-hero-meta"><span><ShieldCheck size={15}/> Transparent product details</span><span><PackageCheck size={15}/> Pharmacy-led fulfilment</span></div>
           <div className="premium-shortcuts"><Link to="/catalog">Browse catalogue <ArrowRight size={15}/></Link><Link to="/partner/apply">I'm a pharmacy <ArrowRight size={15}/></Link></div>
         </div>
@@ -303,7 +335,7 @@ function Home({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: { o
 
     <section className="premium-how">
       <div className="premium-section-heading"><div><span className="premium-kicker">A CLEARER JOURNEY</span><h2>Three steps.<br/><em>No guesswork.</em></h2></div><p>MediGo is being built around clarity at every step — from discovering a product to confirming it with a pharmacy.</p></div>
-      <div className="premium-journey"><article><span>01 / DISCOVER</span><Search/><h3>Find what you need</h3><p>Search by medicine name, brand, strength or category.</p></article><article><span>02 / UNDERSTAND</span><ScanEyeIcon/><h3>Review product details</h3><p>Check pack references, composition and prescription notes when verified.</p></article><article><span>03 / CONNECT</span><Building2/><h3>Confirm with a pharmacy</h3><p>A licensed pharmacy must confirm stock, price and fulfilment before an order.</p></article></div>
+      <div className="premium-journey"><article><span>01 / DISCOVER</span><Search/><h3>Find what you need</h3><p>Search by symptom, medicine name, brand, ingredient or category.</p></article><article><span>02 / UNDERSTAND</span><ScanEyeIcon/><h3>Review product details</h3><p>Check pack references, composition and prescription notes when verified.</p></article><article><span>03 / CONNECT</span><Building2/><h3>Confirm with a pharmacy</h3><p>A licensed pharmacy must confirm stock, price and fulfilment before an order.</p></article></div>
     </section>
 
     <section className="premium-bottom-cta"><div><span className="premium-kicker">CARE, CLOSER TO HOME</span><h2>A better way to<br/><em>stay informed.</em></h2><p>Explore the catalogue and discover a more considered pharmacy experience.</p><Link to="/catalog" className="premium-light-link">Explore MediGo <ArrowRight size={17}/></Link></div><div className="cta-orb"><span>MG</span><i/><b/></div></section>
@@ -321,11 +353,12 @@ function Catalog({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: 
   const [rxOnly, setRxOnly] = useState(false);
   const [withImageOnly, setWithImageOnly] = useState(false);
   const normalizedQuery = query.trim().toLowerCase();
+  const intentLabel = getSearchIntentLabel(query);
   const filtered = useMemo(() => {
-    const matching = products.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (!withImageOnly || Boolean(p.frontImageUrl || p.imageUrl)) && (p.name + p.brand + p.category + p.strength + p.description + (p.composition||'') + (p.excipients||'') + (p.manufacturer||'')).toLowerCase().includes(normalizedQuery));
+    const matching = products.filter(p => (category === 'All items' || p.category === category) && (!rxOnly || p.prescription) && (!withImageOnly || Boolean(p.frontImageUrl || p.imageUrl)) && matchesCatalogueSearch(p, normalizedQuery));
     return [...matching].sort((a,b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'category' ? a.category.localeCompare(b.category) || a.name.localeCompare(b.name) : 0);
   }, [category, rxOnly, withImageOnly, normalizedQuery, products, sort]);
-  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Browse products. Pharmacy confirms the final price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>of {products.length} catalogue items</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><h3>Refine results</h3><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><label className="check-filter"><input type="checkbox" checked={withImageOnly} onChange={e=>setWithImageOnly(e.target.checked)}/> Product photo reference</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> of {products.length} listings</span><div className="catalog-toolbar-actions"><span className="demo-label"><span/> Demo catalogue · stock not live</span><label className="sort-control">Sort <select value={sort} onChange={e=>setSort(e.target.value)}><option value="featured">Recommended</option><option value="name">Name: A–Z</option><option value="category">Category</option></select></label></div></div>{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);setWithImageOnly(false);setQuery('');}}>Clear all filters</button></div>}</div></div></main>;
+  return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Search by symptom, medicine name, brand, ingredient or category. Pharmacy confirms the final product, price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>of {products.length} catalogue items</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><h3>Refine results</h3><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><label className="check-filter"><input type="checkbox" checked={withImageOnly} onChange={e=>setWithImageOnly(e.target.checked)}/> Product photo reference</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> of {products.length} listings</span><div className="catalog-toolbar-actions"><span className="demo-label"><span/> Demo catalogue · stock not live</span><label className="sort-control">Sort <select value={sort} onChange={e=>setSort(e.target.value)}><option value="featured">Recommended</option><option value="name">Name: A–Z</option><option value="category">Category</option></select></label></div></div>{intentLabel&&<div className="search-intent-note"><ShieldCheck size={16}/><span><strong>Related catalogue results for {intentLabel}</strong><small>These are discovery results only — symptoms can have different causes. They do not diagnose a condition or recommend a medicine. Ask a registered pharmacist or doctor for advice.</small></span></div>}{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);setWithImageOnly(false);setQuery('');}}>Clear all filters</button></div>}</div></div></main>;
 }
 
 function ProductDetails({ onAdd, products, savedIds, onToggleSaved }: { onAdd: (p: Product) => void; products: Product[]; savedIds: string[]; onToggleSaved: (id: string) => void }) {
