@@ -24,6 +24,8 @@ type Product = {
   imageSourceUrl?: string;
   frontImageUrl?: string;
   backImageUrl?: string;
+  frontImageVerified?: boolean;
+  backImageVerified?: boolean;
   frontImageSourceUrl?: string;
   backImageSourceUrl?: string;
   composition?: string;
@@ -98,8 +100,8 @@ const PRODUCTS: Product[] = [
   { id: 'pantoprazole-28', name: "Pantoprazole", brand: "Generic", strength: "40 mg · Tablet", category: "Prescription", prescription: true, description: "Pantoprazole is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-mint', tag: 'Prescription' },
   { id: 'pan-d-29', name: "Pan-D", brand: "Alkem", strength: "Capsule · Pack details vary", category: "Prescription", prescription: true, description: "Pan-D is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-yellow', tag: 'Prescription' },
   { id: 'rantac-30', name: "Rantac", brand: "J.B. Chemicals", strength: "Tablet · Pack details vary", category: "Prescription", prescription: true, description: "Rantac is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-sage', tag: 'Prescription' },
-  { id: 'ors-powder-31', name: "ORS Powder", brand: "Liveasy Wellness", strength: "20.5 g · Sachet", category: "Digestive health", prescription: false, description: "ORS Powder is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-coral', imageUrl: 'https://cureka-static.s3.ap-south-1.amazonaws.com/Uploads/2024/12/32.jpg', imageSourceUrl: 'https://www.cureka.com/shop/nutrition/pre-post-workout/electrolytes/liveasy-wellness-ors-powder-orange-20-5g-pack-of-6/' },
-  { id: 'electral-32', name: "Electral", brand: "FDC", strength: "ORS powder · 21.8 g multi-dose / 4.4 g unit-dose sachets", category: "Digestive health", prescription: false, description: "Manufacturer product imagery shows Electral ORS sachets in 21.8 g and 4.4 g sizes. Confirm the exact pack size and label on the supplied product before purchase.", price: null, art: 'art-blue', imageUrl: 'https://www.electral.in/images/products/reconstitution-powder.png', imageSourceUrl: 'https://www.electral.in/products' },
+  { id: 'ors-powder-31', name: "ORS Powder", brand: "Liveasy Wellness", strength: "20.5 g · Sachet", category: "Digestive health", prescription: false, description: "ORS Powder is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-coral' },
+  { id: 'electral-32', name: "Electral", brand: "FDC", strength: "ORS powder · 21.8 g multi-dose / 4.4 g unit-dose sachets", category: "Digestive health", prescription: false, description: "Manufacturer product imagery shows Electral ORS sachets in 21.8 g and 4.4 g sizes. Confirm the exact pack size and label on the supplied product before purchase.", price: null, art: 'art-blue' },
   { id: 'isabgol-33', name: "Isabgol", brand: "Generic", strength: "Psyllium husk · Pack details vary", category: "Digestive health", prescription: false, description: "Isabgol is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-lilac' },
   { id: 'lactulose-solution-34', name: "Lactulose Solution", brand: "Generic", strength: "Solution · Pack details vary", category: "Prescription", prescription: true, description: "Lactulose Solution is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-mint', tag: 'Prescription' },
   { id: 'enterogermina-35', name: "Enterogermina", brand: "Sanofi", strength: "Oral suspension · Vials", category: "Digestive health", prescription: false, description: "Enterogermina is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-yellow' },
@@ -255,11 +257,34 @@ function Header({ count, savedCount, query, setQuery, signedIn }: { count: numbe
 function ProductArt({ product }: { product: Product }) {
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => { setImageFailed(false); }, [product.id, product.frontImageUrl, product.imageUrl]);
-  const frontImageUrl = product.frontImageUrl || product.imageUrl;
-  if (frontImageUrl && !imageFailed) return <div className="product-art product-photo-wrap"><img className="product-photo" src={frontImageUrl} alt={`${product.name} product packaging`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></div>;
-  return <div className={`product-art ${product.art}`} role="img" aria-label={`Illustrative demo artwork for ${product.name}, not a photograph of the medicine pack`}>
-    <div className="art-shadow" /><div className="art-pack"><span className="art-brand">{product.brand}</span><span className="art-name">{product.name}</span><span className="art-strength">{product.strength.split(' · ')[0]}</span><span className="art-line" /></div>
-    <span className="art-caption">DEMO ART</span>
+  const frontImageUrl = product.frontImageVerified ? (product.frontImageUrl || product.imageUrl) : undefined;
+  if (frontImageUrl && !imageFailed) return <div className="product-art product-photo-wrap"><img className="product-photo" src={frontImageUrl} alt={`${product.name} verified front pack`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></div>;
+  return <div className="product-art pack-photo-pending" role="img" aria-label={`Verified front pack photo pending for ${product.name}`}>
+    <div className="pack-pending-icon"><PackageCheck size={27}/></div>
+    <strong>Front pack photo</strong>
+    <span>Awaiting verified product image</span>
+  </div>;
+}
+
+function ProductCardGallery({ product }: { product: Product }) {
+  const [frontFailed, setFrontFailed] = useState(false);
+  const [backFailed, setBackFailed] = useState(false);
+  const frontUrl = product.frontImageVerified ? (product.frontImageUrl || product.imageUrl) : undefined;
+  const backUrl = product.backImageVerified ? product.backImageUrl : undefined;
+  return <div className="product-card-gallery" aria-label={`Front and back pack images for ${product.name}`}>
+    <div className="product-card-image-slot">
+      <span className="pack-side-label">FRONT</span>
+      {frontUrl && !frontFailed
+        ? <img src={frontUrl} alt={`${product.name} front of pack`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFrontFailed(true)}/>
+        : <div className="pack-slot-pending"><PackageCheck size={22}/><strong>Front photo</strong><small>Verification pending</small></div>}
+    </div>
+    <div className="product-card-image-slot">
+      <span className="pack-side-label">BACK</span>
+      {backUrl && !backFailed
+        ? <img src={backUrl} alt={`${product.name} back label`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBackFailed(true)}/>
+        : <div className="pack-slot-pending"><FileText size={22}/><strong>Back label</strong><small>Verification pending</small></div>}
+    </div>
+    <div className="pack-gallery-status"><ShieldCheck size={11}/> Real pack photos only · no generated packaging</div>
   </div>;
 }
 
@@ -267,7 +292,7 @@ function ProductCard({ product, onAdd, savedIds, onToggleSaved }: { product: Pro
   const saved = savedIds.includes(product.id);
   return <article className="product-card">
     <div className="product-card-top">{product.tag && <span className={`product-tag ${product.prescription ? 'tag-rx' : ''}`}>{product.tag}</span>}<button className={`wish-button ${saved ? 'saved' : ''}`} onClick={() => onToggleSaved(product.id)} aria-label={saved ? 'Remove from saved items' : 'Save item'} aria-pressed={saved}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button></div>
-    <Link to={`/product/${product.id}`} className="product-art-link"><ProductArt product={product} /></Link>
+    <Link to={`/product/${product.id}`} className="product-art-link"><ProductCardGallery product={product} /></Link>
     <div className="product-info"><span className="product-brand">{product.brand}</span><Link to={`/product/${product.id}`} className="product-name">{product.name}</Link><span className="product-strength">{product.strength}</span><p className="product-summary">{getProductSummary(product)}</p>
       <div className="product-bottom"><div><strong className="price-pending">Price on request</strong><small>Confirmed by pharmacy</small></div><button className="add-button" onClick={() => onAdd(product)} aria-label={`Add ${product.name} to basket`}><Plus size={18} /></button></div>
       {product.prescription && <div className="rx-note"><ShieldCheck size={13} /> Prescription required</div>}
