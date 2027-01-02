@@ -35,11 +35,11 @@ type CartLine = Product & { quantity: number };
 
 // Symptom terms are discovery shortcuts only. They never diagnose or recommend treatment.
 const SEARCH_INTENTS: { terms: string[]; category: string; label: string }[] = [
-  { terms: ['fever', 'temperature', 'high temperature', 'bukhar', 'बुखार'], category: 'Fever & pain', label: 'Fever' },
-  { terms: ['headache', 'head ache', 'migraine', 'body pain', 'body ache', 'toothache', 'दर्द'], category: 'Fever & pain', label: 'Pain' },
-  { terms: ['cold', 'common cold', 'sardi', 'सर्दी', 'runny nose', 'sneezing', 'blocked nose', 'nasal congestion'], category: 'Cold & allergy', label: 'Cold & allergy' },
-  { terms: ['cough', 'khansi', 'खांसी', 'sore throat', 'throat irritation'], category: 'Cold & allergy', label: 'Cough & throat' },
-  { terms: ['acidity', 'heartburn', 'gas', 'bloating', 'indigestion', 'अपच'], category: 'Digestive health', label: 'Digestive health' },
+  { terms: ['fever', 'temperature', 'high temperature', 'bukhar', 'बुखार', 'taap', 'ताप'], category: 'Fever & pain', label: 'Fever' },
+  { terms: ['headache', 'head ache', 'migraine', 'body pain', 'body ache', 'toothache', 'दर्द', 'dokhedukhi', 'डोकेदुखी'], category: 'Fever & pain', label: 'Pain' },
+  { terms: ['cold', 'common cold', 'sardi', 'सर्दी', 'नाक वाहणे', 'runny nose', 'sneezing', 'blocked nose', 'nasal congestion'], category: 'Cold & allergy', label: 'Cold & allergy' },
+  { terms: ['cough', 'khansi', 'खांसी', 'khokla', 'खोकला', 'sore throat', 'throat irritation'], category: 'Cold & allergy', label: 'Cough & throat' },
+  { terms: ['acidity', 'heartburn', 'gas', 'bloating', 'indigestion', 'अपच', 'amlapitta', 'आम्लपित्त'], category: 'Digestive health', label: 'Digestive health' },
   { terms: ['loose motion', 'diarrhoea', 'diarrhea', 'dehydration', 'electrolyte', 'ors'], category: 'Digestive health', label: 'Hydration & digestive health' },
   { terms: ['vitamin', 'nutrition', 'supplement', 'weakness'], category: 'Wellness', label: 'Wellness' },
   { terms: ['rash', 'skin', 'hair', 'itching'], category: 'Skin & hair', label: 'Skin & hair' },
