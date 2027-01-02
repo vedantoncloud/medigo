@@ -239,17 +239,7 @@ function parseCart(raw: string | null): CartLine[] {
         unitPriceMin: typeof item.unitPriceMin === 'number' ? item.unitPriceMin : undefined,
         unitPriceMax: typeof item.unitPriceMax === 'number' ? item.unitPriceMax : undefined,
         unitRequestNote: typeof item.unitRequestNote === 'string' ? item.unitRequestNote : undefined,
-        indicativePriceMin: typeof item.indicativePriceMin === 'number' ? item.indicativePriceMin : undefined,
-        indicativePriceMax: typeof item.indicativePriceMax === 'number' ? item.indicativePriceMax : undefined,
-        indicativeMrp: typeof item.indicativeMrp === 'number' ? item.indicativeMrp : undefined,
-        pricePackLabel: typeof item.pricePackLabel === 'string' ? item.pricePackLabel : undefined,
-        priceSourceUrl: safeUrl(item.priceSourceUrl), priceCheckedAt: typeof item.priceCheckedAt === 'string' ? item.priceCheckedAt : undefined,
-        unitRequestMax: typeof item.unitRequestMax === 'number' ? Math.min(3,Math.max(0,item.unitRequestMax)) : 0,
-        unitRequestAllowed: item.unitRequestAllowed === true && item.prescription !== true,
-        unitRequestNote: typeof item.unitRequestNote === 'string' ? item.unitRequestNote : undefined,
-        unitPriceMin: typeof item.unitPriceMin === 'number' ? item.unitPriceMin : undefined,
-        unitPriceMax: typeof item.unitPriceMax === 'number' ? item.unitPriceMax : undefined,
-        unitLabel: typeof item.unitLabel === 'string' ? item.unitLabel : undefined,
+priceCheckedAt: typeof item.priceCheckedAt === 'string' ? item.priceCheckedAt : undefined,
       }];
     });
   } catch { return []; }
