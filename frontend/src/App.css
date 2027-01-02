@@ -491,3 +491,7 @@ body{background:var(--premium-ivory);color:#24352b}
 .search-intent-note strong{font-size:11px;}
 .search-intent-note small{font-size:10px;line-height:1.6;color:#687662;}
 @media(max-width:650px){.brand-mark{width:34px;height:34px;border-radius:11px}.brand-mark svg{width:26px;height:26px}.premium-search-suggestions{gap:6px}.premium-search-suggestions button{padding:7px 10px;font-size:9px}.premium-search-safety{font-size:8px}}
+
+.product-summary{margin:8px 0 0;color:#697766;font-size:10px;line-height:1.55;min-height:31px;}
+.product-short-description{font-weight:700;color:#40523a;}
+@media(max-width:650px){.product-summary{font-size:8px;line-height:1.45;min-height:29px;}}
