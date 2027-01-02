@@ -5,6 +5,9 @@ on:
     branches:
       - main
       - feat/medigo-premium-experience
+      - feature/**
+      - fix/**
+      - chore/**
   pull_request:
     branches:
       - main
