@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+<title id="title">MediGo MG orbital mark</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#1b3b2d"/><stop offset="1" stop-color="#10271f"/></linearGradient></defs>
+<rect width="128" height="128" rx="28" fill="url(#bg)"/>
+<g fill="none" stroke="#c8d9b8" stroke-width="1.15" opacity=".33">
+<circle cx="64" cy="64" r="48"/>
+<ellipse cx="64" cy="64" rx="57" ry="22" transform="rotate(34 64 64)"/>
+<ellipse cx="64" cy="64" rx="57" ry="22" transform="rotate(-34 64 64)"/>
+</g>
+<text x="64" y="76" fill="#e4f0d2" font-family="Arial,Helvetica,sans-serif" font-size="35" font-weight="700" letter-spacing="-2.8" text-anchor="middle">MG</text>
+</svg>
