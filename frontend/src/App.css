@@ -495,3 +495,11 @@ body{background:var(--premium-ivory);color:#24352b}
 .product-summary{margin:8px 0 0;color:#697766;font-size:10px;line-height:1.55;min-height:31px;}
 .product-short-description{font-weight:700;color:#40523a;}
 @media(max-width:650px){.product-summary{font-size:8px;line-height:1.45;min-height:29px;}}
+
+
+/* Orbital MG identity — responsive, crisp at favicon and navigation sizes. */
+.brand-mark{overflow:hidden;border-radius:13px;background:#173126;color:#e4f0d2;box-shadow:0 8px 18px rgba(18,43,32,.18);}
+.brand-mark img{display:block;width:100%;height:100%;object-fit:cover;}
+.brand>span:last-child>span{color:#74885d;}
+.brand small{letter-spacing:2.1px;}
+@media(max-width:650px){.brand-mark{border-radius:11px;}}
