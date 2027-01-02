@@ -419,11 +419,30 @@ function Catalog({ onAdd, query, setQuery, savedIds, onToggleSaved, products }: 
   return <main className="page-wrap"><div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><span>Medicine catalogue</span></div><div className="catalog-head"><div><span className="eyebrow">THE MEDIGO CATALOGUE</span><h1>Find your essentials.</h1><p>Search by symptom, medicine name, brand, ingredient or category. Pharmacy confirms the final product, price, stock and fulfilment details.</p></div><div className="catalog-count">{filtered.length}<span>of {products.length} catalogue items</span></div></div><div className="catalog-layout"><aside className="filter-panel"><h3>Categories</h3>{categories.map(c=><button key={c} className={category===c?'filter-active':''} onClick={()=>setCategory(c)}>{c}<ChevronRight size={15}/></button>)}<div className="filter-divider"/><h3>Refine results</h3><label className="check-filter"><input type="checkbox" checked={rxOnly} onChange={e=>setRxOnly(e.target.checked)}/> Prescription required</label><label className="check-filter"><input type="checkbox" checked={withImageOnly} onChange={e=>setWithImageOnly(e.target.checked)}/> Product photo reference</label><div className="filter-help"><ShieldCheck size={18}/><p>Prescription medicines are dispensed only after pharmacist verification.</p></div></aside><div className="catalog-results"><div className="results-toolbar"><span>Showing <strong>{filtered.length}</strong> of {products.length} listings</span><div className="catalog-toolbar-actions"><span className="demo-label"><span/> Demo catalogue · stock not live</span><label className="sort-control">Sort <select value={sort} onChange={e=>setSort(e.target.value)}><option value="featured">Recommended</option><option value="name">Name: A–Z</option><option value="category">Category</option></select></label></div></div>{intentLabel&&<div className="search-intent-note"><ShieldCheck size={16}/><span><strong>Related catalogue results for {intentLabel}</strong><small>These are discovery results only — symptoms can have different causes. They do not diagnose a condition or recommend a medicine. Ask a registered pharmacist or doctor for advice.</small></span></div>}{filtered.length ? <div className="product-grid">{filtered.map(p=><ProductCard key={p.id} product={p} onAdd={onAdd} savedIds={savedIds} onToggleSaved={onToggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No matching items</h3><p>Try a different search or category.</p><button className="button-secondary" onClick={()=>{setCategory('All items');setRxOnly(false);setWithImageOnly(false);setQuery('');}}>Clear all filters</button></div>}</div></div></main>;
 }
 
-function ProductDetails({ onAdd, products, savedIds, onToggleSaved }: { onAdd: (p: Product, unit?: 'pack' | 'unit', quantity?: number) => void; products: Product[]; savedIds: string[]; onToggleSaved: (id: string) => void }) {
+function ProductDetails({ onAdd, products, savedIds, onToggleSaved, session }: { onAdd: (p: Product, unit?: 'pack' | 'unit', quantity?: number) => void; products: Product[]; savedIds: string[]; onToggleSaved: (id: string) => void; session: any }) {
   const { id } = useParams();
   const [purchaseUnit,setPurchaseUnit] = useState<'pack'|'unit'>('pack');
   const [requestedQuantity,setRequestedQuantity] = useState(1);
-  useEffect(()=>{setPurchaseUnit('pack');setRequestedQuantity(1);},[id]);
+  const [availabilityRequest,setAvailabilityRequest] = useState<any>(null);
+  const [availabilityLoading,setAvailabilityLoading] = useState(false);
+  const [availabilityBusy,setAvailabilityBusy] = useState(false);
+  const [availabilityMessage,setAvailabilityMessage] = useState('');
+  const [availabilityError,setAvailabilityError] = useState('');
+  useEffect(()=>{setPurchaseUnit('pack');setRequestedQuantity(1);setAvailabilityRequest(null);setAvailabilityMessage('');setAvailabilityError('');},[id]);
+  useEffect(()=>{
+    let active=true;
+    const load=async()=>{
+      if(!session?.user?.id||!isSupabaseConfigured||!id){setAvailabilityLoading(false);return;}
+      setAvailabilityLoading(true);
+      const {data,error}=await supabase.from('availability_requests').select('id,status,created_at').eq('medicine_id',id).eq('status','open').maybeSingle();
+      if(!active)return;
+      setAvailabilityRequest(data??null);
+      setAvailabilityError(error?'Availability request status could not be loaded.': '');
+      setAvailabilityLoading(false);
+    };
+    void load();
+    return()=>{active=false;};
+  },[id,session?.user?.id]);
   const product = products.find(p=>p.id===id);
   if (!product) return <main className="page-wrap empty-state"><h2>Product not found</h2><Link to="/catalog">Back to catalogue</Link></main>;
   const related = products.filter(p=>p.category===product.category && p.id!==product.id).slice(0,4);
@@ -439,6 +458,20 @@ function ProductDetails({ onAdd, products, savedIds, onToggleSaved }: { onAdd: (
         <p className="detail-description product-short-description">{getProductSummary(product)}</p><p className="detail-description">{product.description}</p>
         <section className="composition-panel"><div className="composition-heading"><span className="eyebrow">LABEL INFORMATION</span><h2>Ingredients & composition</h2></div>{product.composition?<p className="composition-copy">{product.composition}</p>:<p className="composition-pending">Composition has not yet been verified against the exact manufacturer pack. Please check the physical label or ask a registered pharmacist.</p>}{product.excipients&&<div className="composition-extra"><strong>Excipients / other ingredients</strong><p>{product.excipients}</p></div>}{product.manufacturer&&<div className="composition-extra"><strong>Manufacturer</strong><p>{product.manufacturer}</p></div>}{product.labelSourceUrl&&<a className="image-source-link" href={product.labelSourceUrl} target="_blank" rel="noreferrer">View label / manufacturer source ↗</a>}</section>
         {product.unitRequestAllowed&&<section className="unit-request-panel"><div><span className="eyebrow">FLEXIBLE QUANTITY</span><h3>Need less than a full pack?</h3><p>For selected products only. Small quantities are requests, not guaranteed loose sales. The pharmacy must confirm the exact pack, strip integrity and applicable dispensing rules.</p></div><div className="unit-choice-row"><button type="button" className={purchaseUnit==='pack'?'unit-choice active':'unit-choice'} onClick={()=>setPurchaseUnit('pack')}>Full pack</button><button type="button" className={purchaseUnit==='unit'?'unit-choice active':'unit-choice'} onClick={()=>setPurchaseUnit('unit')}>Request by {product.unitLabel}</button></div>{purchaseUnit==='unit'&&<><label className="unit-quantity-label">Requested quantity<select value={requestedQuantity} onChange={e=>setRequestedQuantity(Number(e.target.value))}>{Array.from({length:product.unitRequestMax||3},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} {product.unitLabel}{n>1?'s':''}</option>)}</select></label>{product.unitPriceMin!==undefined&&product.unitPriceMax!==undefined&&<small className="unit-price-hint">Indicative reference: ₹{(product.unitPriceMin*requestedQuantity).toFixed(2)}–₹{(product.unitPriceMax*requestedQuantity).toFixed(2)} total · final quote by pharmacy</small>}<small className="unit-request-note">{product.unitRequestNote}</small></>}</section>}<div className="detail-actions"><button className="button-primary" onClick={()=>onAdd(product,purchaseUnit,purchaseUnit==='unit'?requestedQuantity:1)}>{purchaseUnit==='unit'?'Add quantity request':'Add full pack'} <Plus size={18}/></button><Link to={'/catalog?category='+encodeURIComponent(product.category)} className="detail-back-link">Explore {product.category}</Link></div>
+        <section className="availability-watch-panel">
+          <div className="availability-watch-copy"><span className="eyebrow">AVAILABILITY WATCH</span><h3>Not available at your pharmacy?</h3><p>Save an interest request for this exact listing. It helps MediGo understand demand; live stock alerts are not active yet.</p></div>
+          {!session?.user?.id
+            ? <Link className="button-secondary" to="/login">Sign in to save request</Link>
+            : !isSupabaseConfigured
+              ? <small>Availability requests are unavailable in preview mode.</small>
+              : availabilityLoading
+                ? <small>Checking your request…</small>
+                : availabilityRequest
+                  ? <div className="availability-request-state"><strong><ShieldCheck size={15}/> Request saved</strong><small>Saved on {new Date(availabilityRequest.created_at).toLocaleDateString('en-IN')}. This is not a stock confirmation or notification subscription.</small><button type="button" className="button-secondary" disabled={availabilityBusy} onClick={async()=>{setAvailabilityBusy(true);setAvailabilityError('');const {error}=await supabase.from('availability_requests').delete().eq('id',availabilityRequest.id);if(error)setAvailabilityError('Could not cancel the request. Please try again.');else{setAvailabilityRequest(null);setAvailabilityMessage('Your availability request was cancelled.');}setAvailabilityBusy(false);}}>{availabilityBusy?'Cancelling…':'Cancel request'}</button></div>
+                  : <button type="button" className="button-secondary" disabled={availabilityBusy} onClick={async()=>{setAvailabilityBusy(true);setAvailabilityError('');setAvailabilityMessage('');const {data,error}=await supabase.from('availability_requests').insert({customer_id:session.user.id,medicine_id:id,status:'open'}).select('id,status,created_at').single();if(error){if(error.code==='23505'){const existing=await supabase.from('availability_requests').select('id,status,created_at').eq('medicine_id',id).eq('status','open').maybeSingle();if(existing.data)setAvailabilityRequest(existing.data);else setAvailabilityError('Could not save your request. Please try again.');}else setAvailabilityError('Could not save your request. Please try again.');}else{setAvailabilityRequest(data);setAvailabilityMessage('Your interest request has been saved.');}setAvailabilityBusy(false);}}>{availabilityBusy?'Saving…':'Request availability update'}</button>}
+          {availabilityMessage&&<small className="availability-feedback">{availabilityMessage}</small>}
+          {availabilityError&&<small className="availability-feedback error">{availabilityError}</small>}
+        </section>
         <div className="detail-assurance"><ShieldCheck size={17}/> No medicine is dispensed without pharmacy confirmation.</div>
         <div className="detail-facts"><div><span>Brand / listed maker</span><strong>{product.brand}</strong></div><div><span>Listed format</span><strong>{product.strength}</strong></div><div><span>Availability</span><strong>Not verified</strong></div><div><span>Price</span><strong>Pharmacy confirmation</strong></div></div>
         {product.imageSourceUrl&&<a className="image-source-link" href={product.imageSourceUrl} target="_blank" rel="noreferrer">View product image reference ↗</a>}
@@ -775,7 +808,7 @@ function AppFrame() {
     <Route path="/catalog" element={<Catalog onAdd={addToCart} query={query} setQuery={setQuery} savedIds={savedIds} onToggleSaved={toggleSaved} products={products}/>}/>
     <Route path="/saved" element={<SavedPage savedIds={savedIds} onAdd={addToCart} onToggleSaved={toggleSaved} products={products}/>}/>
     <Route path="/partner/apply" element={<PharmacyApplicationForm session={session}/>}/>
-    <Route path="/product/:id" element={<ProductDetails onAdd={addToCart} products={products} savedIds={savedIds} onToggleSaved={toggleSaved}/>}/>
+    <Route path="/product/:id" element={<ProductDetails onAdd={addToCart} products={products} savedIds={savedIds} onToggleSaved={toggleSaved} session={session}/>}/>
     <Route path="/cart" element={<CartPage cart={cart} setCart={setCart}/>}/>
     <Route path="/checkout" element={<Checkout cart={cart}/>}/>
     <Route path="/login" element={<AuthPage mode="login"/>}/>
