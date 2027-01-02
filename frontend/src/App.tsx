@@ -24,6 +24,8 @@ type Product = {
   imageSourceUrl?: string;
   frontImageUrl?: string;
   backImageUrl?: string;
+  frontImageVerified?: boolean;
+  backImageVerified?: boolean;
   frontImageSourceUrl?: string;
   backImageSourceUrl?: string;
   composition?: string;
@@ -98,8 +100,8 @@ const PRODUCTS: Product[] = [
   { id: 'pantoprazole-28', name: "Pantoprazole", brand: "Generic", strength: "40 mg · Tablet", category: "Prescription", prescription: true, description: "Pantoprazole is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-mint', tag: 'Prescription' },
   { id: 'pan-d-29', name: "Pan-D", brand: "Alkem", strength: "Capsule · Pack details vary", category: "Prescription", prescription: true, description: "Pan-D is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-yellow', tag: 'Prescription' },
   { id: 'rantac-30', name: "Rantac", brand: "J.B. Chemicals", strength: "Tablet · Pack details vary", category: "Prescription", prescription: true, description: "Rantac is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-sage', tag: 'Prescription' },
-  { id: 'ors-powder-31', name: "ORS Powder", brand: "Liveasy Wellness", strength: "20.5 g · Sachet", category: "Digestive health", prescription: false, description: "ORS Powder is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-coral', imageUrl: 'https://cureka-static.s3.ap-south-1.amazonaws.com/Uploads/2024/12/32.jpg', imageSourceUrl: 'https://www.cureka.com/shop/nutrition/pre-post-workout/electrolytes/liveasy-wellness-ors-powder-orange-20-5g-pack-of-6/' },
-  { id: 'electral-32', name: "Electral", brand: "FDC", strength: "ORS powder · 21.8 g multi-dose / 4.4 g unit-dose sachets", category: "Digestive health", prescription: false, description: "Manufacturer product imagery shows Electral ORS sachets in 21.8 g and 4.4 g sizes. Confirm the exact pack size and label on the supplied product before purchase.", price: null, art: 'art-blue', imageUrl: 'https://www.electral.in/images/products/reconstitution-powder.png', imageSourceUrl: 'https://www.electral.in/products' },
+  { id: 'ors-powder-31', name: "ORS Powder", brand: "Liveasy Wellness", strength: "20.5 g · Sachet", category: "Digestive health", prescription: false, description: "ORS Powder is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-coral' },
+  { id: 'electral-32', name: "Electral", brand: "FDC", strength: "ORS powder · 21.8 g multi-dose / 4.4 g unit-dose sachets", category: "Digestive health", prescription: false, description: "Manufacturer product imagery shows Electral ORS sachets in 21.8 g and 4.4 g sizes. Confirm the exact pack size and label on the supplied product before purchase.", price: null, art: 'art-blue' },
   { id: 'isabgol-33', name: "Isabgol", brand: "Generic", strength: "Psyllium husk · Pack details vary", category: "Digestive health", prescription: false, description: "Isabgol is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-lilac' },
   { id: 'lactulose-solution-34', name: "Lactulose Solution", brand: "Generic", strength: "Solution · Pack details vary", category: "Prescription", prescription: true, description: "Lactulose Solution is listed as a prescription-only demo catalogue entry. Dispensing requires a valid prescription and review by a registered pharmacist.", price: null, art: 'art-mint', tag: 'Prescription' },
   { id: 'enterogermina-35', name: "Enterogermina", brand: "Sanofi", strength: "Oral suspension · Vials", category: "Digestive health", prescription: false, description: "Enterogermina is a demo catalogue listing. Check the exact pack, ingredients, expiry and suitability with a registered pharmacist before use.", price: null, art: 'art-yellow' },
@@ -255,11 +257,34 @@ function Header({ count, savedCount, query, setQuery, signedIn }: { count: numbe
 function ProductArt({ product }: { product: Product }) {
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => { setImageFailed(false); }, [product.id, product.frontImageUrl, product.imageUrl]);
-  const frontImageUrl = product.frontImageUrl || product.imageUrl;
-  if (frontImageUrl && !imageFailed) return <div className="product-art product-photo-wrap"><img className="product-photo" src={frontImageUrl} alt={`${product.name} product packaging`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></div>;
-  return <div className={`product-art ${product.art}`} role="img" aria-label={`Illustrative demo artwork for ${product.name}, not a photograph of the medicine pack`}>
-    <div className="art-shadow" /><div className="art-pack"><span className="art-brand">{product.brand}</span><span className="art-name">{product.name}</span><span className="art-strength">{product.strength.split(' · ')[0]}</span><span className="art-line" /></div>
-    <span className="art-caption">DEMO ART</span>
+  const frontImageUrl = product.frontImageVerified ? (product.frontImageUrl || product.imageUrl) : undefined;
+  if (frontImageUrl && !imageFailed) return <div className="product-art product-photo-wrap"><img className="product-photo" src={frontImageUrl} alt={`${product.name} verified front pack`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setImageFailed(true)} /></div>;
+  return <div className="product-art pack-photo-pending" role="img" aria-label={`Verified front pack photo pending for ${product.name}`}>
+    <div className="pack-pending-icon"><PackageCheck size={27}/></div>
+    <strong>Front pack photo</strong>
+    <span>Awaiting verified product image</span>
+  </div>;
+}
+
+function ProductCardGallery({ product }: { product: Product }) {
+  const [frontFailed, setFrontFailed] = useState(false);
+  const [backFailed, setBackFailed] = useState(false);
+  const frontUrl = product.frontImageVerified ? (product.frontImageUrl || product.imageUrl) : undefined;
+  const backUrl = product.backImageVerified ? product.backImageUrl : undefined;
+  return <div className="product-card-gallery" aria-label={`Front and back pack images for ${product.name}`}>
+    <div className="product-card-image-slot">
+      <span className="pack-side-label">FRONT</span>
+      {frontUrl && !frontFailed
+        ? <img src={frontUrl} alt={`${product.name} front of pack`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFrontFailed(true)}/>
+        : <div className="pack-slot-pending"><PackageCheck size={22}/><strong>Front photo</strong><small>Verification pending</small></div>}
+    </div>
+    <div className="product-card-image-slot">
+      <span className="pack-side-label">BACK</span>
+      {backUrl && !backFailed
+        ? <img src={backUrl} alt={`${product.name} back label`} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setBackFailed(true)}/>
+        : <div className="pack-slot-pending"><FileText size={22}/><strong>Back label</strong><small>Verification pending</small></div>}
+    </div>
+    <div className="pack-gallery-status"><ShieldCheck size={11}/> Real pack photos only · no generated packaging</div>
   </div>;
 }
 
@@ -267,7 +292,7 @@ function ProductCard({ product, onAdd, savedIds, onToggleSaved }: { product: Pro
   const saved = savedIds.includes(product.id);
   return <article className="product-card">
     <div className="product-card-top">{product.tag && <span className={`product-tag ${product.prescription ? 'tag-rx' : ''}`}>{product.tag}</span>}<button className={`wish-button ${saved ? 'saved' : ''}`} onClick={() => onToggleSaved(product.id)} aria-label={saved ? 'Remove from saved items' : 'Save item'} aria-pressed={saved}><Heart size={17} fill={saved ? 'currentColor' : 'none'} /></button></div>
-    <Link to={`/product/${product.id}`} className="product-art-link"><ProductArt product={product} /></Link>
+    <Link to={`/product/${product.id}`} className="product-art-link"><ProductCardGallery product={product} /></Link>
     <div className="product-info"><span className="product-brand">{product.brand}</span><Link to={`/product/${product.id}`} className="product-name">{product.name}</Link><span className="product-strength">{product.strength}</span><p className="product-summary">{getProductSummary(product)}</p>
       <div className="product-bottom"><div><strong className="price-pending">Price on request</strong><small>Confirmed by pharmacy</small></div><button className="add-button" onClick={() => onAdd(product)} aria-label={`Add ${product.name} to basket`}><Plus size={18} /></button></div>
       {product.prescription && <div className="rx-note"><ShieldCheck size={13} /> Prescription required</div>}
@@ -376,7 +401,7 @@ function ProductDetails({ onAdd, products, savedIds, onToggleSaved }: { onAdd: (
   return <main className="page-wrap">
     <div className="breadcrumb"><Link to="/">Home</Link><ChevronRight size={14}/><Link to="/catalog">Catalogue</Link><ChevronRight size={14}/><Link to={`/catalog?category=${encodeURIComponent(product.category)}`}>{product.category}</Link><ChevronRight size={14}/><span>{product.name}</span></div>
     <div className="detail-layout">
-      <div className="detail-art"><div className="pack-gallery-grid"><section className="pack-view"><div className="pack-view-heading"><strong>Front of pack</strong><span>Product identity</span></div><ProductArt product={product}/>{(product.frontImageSourceUrl||product.imageSourceUrl)&&<a className="image-source-link" href={product.frontImageSourceUrl||product.imageSourceUrl} target="_blank" rel="noreferrer">Image source ↗</a>}</section><section className="pack-view"><div className="pack-view-heading"><strong>Back of pack</strong><span>Composition & label</span></div>{product.backImageUrl?<img className="pack-back-image" src={product.backImageUrl} alt={`${product.name} back-of-pack label`} loading="lazy" decoding="async"/>:<div className="pack-image-pending"><ShieldCheck size={22}/><strong>Back label image not verified yet</strong><span>We will show the real manufacturer label here once a matching source is reviewed.</span></div>}{product.backImageSourceUrl&&<a className="image-source-link" href={product.backImageSourceUrl} target="_blank" rel="noreferrer">Back image source ↗</a>}</section></div><div className="detail-image-caption"><ShieldCheck size={14}/> Only manufacturer-matched pack images should be displayed.</div></div>
+      <div className="detail-art"><div className="pack-gallery-grid"><section className="pack-view"><div className="pack-view-heading"><strong>Front of pack</strong><span>Product identity</span></div><ProductArt product={product}/>{product.frontImageVerified&&(product.frontImageSourceUrl||product.imageSourceUrl)&&<a className="image-source-link" href={product.frontImageSourceUrl||product.imageSourceUrl} target="_blank" rel="noreferrer">Image source ↗</a>}</section><section className="pack-view"><div className="pack-view-heading"><strong>Back of pack</strong><span>Composition & label</span></div>{product.backImageUrl&&product.backImageVerified?<img className="pack-back-image" src={product.backImageUrl} alt={`${product.name} back-of-pack label`} loading="lazy" decoding="async"/>:<div className="pack-image-pending"><ShieldCheck size={22}/><strong>Back label image not verified yet</strong><span>We will show the real manufacturer label here once a matching source is reviewed.</span></div>}{product.backImageSourceUrl&&<a className="image-source-link" href={product.backImageSourceUrl} target="_blank" rel="noreferrer">Back image source ↗</a>}</section></div><div className="detail-image-caption"><ShieldCheck size={14}/> Only manufacturer-matched pack images should be displayed.</div></div>
       <div className="detail-copy">
         <div className="detail-topline"><span className="eyebrow">{product.category.toUpperCase()}</span><span className={product.prescription?'detail-rx-pill':'detail-demo-pill'}>{product.prescription?'Prescription item':product.labelSourceUrl?'Source linked · pack verification pending':'Demo catalogue'}</span></div>
         <h1>{product.name}</h1><p className="detail-brand">{product.brand} · {product.strength}</p>
@@ -517,12 +542,12 @@ function MedicineCatalogManager({items,onChange}:{items:any[];onChange:(items:an
       strength:strength.trim()||null,dosage_form:dosageForm.trim()||null,pack_size:packSize.trim()||null,
       category,description:description.trim(),requires_prescription:requiresPrescription,
       image_url:frontUrl||null,image_source_url:imageSourceUrl.trim()||null,
-      front_image_url:frontUrl||null,back_image_url:backUrl||null,
+      front_image_url:frontUrl||null,back_image_url:backUrl||null,front_image_verified:false,back_image_verified:false,
       front_image_source_url:imageSourceUrl.trim()||null,back_image_source_url:backImageSourceUrl.trim()||null,
       composition:composition.trim()||null,excipients:excipients.trim()||null,manufacturer:manufacturer.trim()||null,label_source_url:labelSourceUrl.trim()||null,
       product_source_url:productSourceUrl.trim(),price:null,mrp:null,price_source_url:null,
       price_verified_at:null,is_active:true
-    }).select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,front_image_url,back_image_url,front_image_source_url,back_image_source_url,composition,excipients,manufacturer,label_source_url,is_active').single();
+    }).select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,front_image_url,back_image_url,front_image_verified,back_image_verified,front_image_source_url,back_image_source_url,composition,excipients,manufacturer,label_source_url,is_active').single();
     if(error)setError(error.message);
     else{onChange([...items,data].sort((a,b)=>a.name.localeCompare(b.name)));setName('');setBrand('');setGenericName('');setStrength('');setDosageForm('');setPackSize('');setDescription('');setRequiresPrescription(false);setImageUrl('');setImageSourceUrl('');setBackImageUrl('');setBackImageSourceUrl('');setComposition('');setExcipients('');setManufacturer('');setLabelSourceUrl('');setProductSourceUrl('');setMessage('Medicine added to the active catalogue. Pharmacy-specific pricing remains unset.');}
     setBusy(false);
@@ -603,7 +628,7 @@ function Workspace({ kind, session }: { kind: 'pharmacy'|'admin'; session: any }
         const [ordersResult,pharmaciesResult,medicinesResult,applicationsResult]=await Promise.all([
           supabase.from('orders').select('id',{count:'exact',head:true}),
           supabase.from('pharmacies').select('id,name,city,is_verified,is_open,created_at',{count:'exact'}).order('created_at',{ascending:false}).limit(12),
-          supabase.from('medicines').select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,front_image_url,back_image_url,front_image_source_url,back_image_source_url,composition,excipients,manufacturer,label_source_url,is_active',{count:'exact'}).order('name').limit(100),
+          supabase.from('medicines').select('id,name,brand,strength,category,requires_prescription,image_url,image_source_url,product_source_url,front_image_url,back_image_url,front_image_verified,back_image_verified,front_image_source_url,back_image_source_url,composition,excipients,manufacturer,label_source_url,is_active',{count:'exact'}).order('name').limit(100),
           supabase.from('pharmacy_applications').select('id,applicant_id,business_name,license_number,address,city,state,pincode,contact_phone,license_file_path,status,review_reason,created_at').order('created_at',{ascending:false}).limit(30)
         ]);
         if(!active)return;
@@ -711,7 +736,7 @@ function AppFrame() {
   useEffect(()=>{const syncCart=(event:StorageEvent)=>{if(event.key==='medigo-cart-v2'||event.key===null)setCart(parseCart(event.newValue));};window.addEventListener('storage',syncCart);return()=>window.removeEventListener('storage',syncCart);},[]);
   useEffect(()=>{try{localStorage.setItem('medigo-saved-v1',JSON.stringify(savedIds));}catch{/* Saved items remain available for this session if storage is blocked. */}},[savedIds]);
   useEffect(()=>{const syncSaved=(event:StorageEvent)=>{if(event.key==='medigo-saved-v1'||event.key===null)setSavedIds(parseSavedIds(event.newValue));};window.addEventListener('storage',syncSaved);return()=>window.removeEventListener('storage',syncSaved);},[]);
-  useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const load=async()=>{const {data,error}=await supabase.from('medicines').select('id,name,brand,strength,category,description,requires_prescription,image_url,image_source_url,product_source_url,front_image_url,back_image_url,front_image_source_url,back_image_source_url,composition,excipients,manufacturer,label_source_url,is_active').eq('is_active',true).order('name');if(!active||error||!data?.length)return;setProducts(data.map((item:any)=>({id:item.id,name:item.name,brand:item.brand||'Generic',strength:item.strength||'Pack details to be confirmed',category:item.category||'Everyday care',prescription:Boolean(item.requires_prescription),description:item.description||'Product details will be confirmed by the dispensing pharmacy.',price:null,art:'art-sage',imageUrl:item.front_image_url||item.image_url||undefined,imageSourceUrl:item.front_image_source_url||item.image_source_url||item.product_source_url||undefined,frontImageUrl:item.front_image_url||item.image_url||undefined,backImageUrl:item.back_image_url||undefined,frontImageSourceUrl:item.front_image_source_url||item.image_source_url||undefined,backImageSourceUrl:item.back_image_source_url||undefined,composition:item.composition||undefined,excipients:item.excipients||undefined,manufacturer:item.manufacturer||undefined,labelSourceUrl:item.label_source_url||undefined})));};void load();return()=>{active=false;};},[]);
+  useEffect(()=>{if(!isSupabaseConfigured)return;let active=true;const load=async()=>{const {data,error}=await supabase.from('medicines').select('id,name,brand,strength,category,description,requires_prescription,image_url,image_source_url,product_source_url,front_image_url,back_image_url,front_image_verified,back_image_verified,front_image_source_url,back_image_source_url,composition,excipients,manufacturer,label_source_url,is_active').eq('is_active',true).order('name');if(!active||error||!data?.length)return;setProducts(data.map((item:any)=>({id:item.id,name:item.name,brand:item.brand||'Generic',strength:item.strength||'Pack details to be confirmed',category:item.category||'Everyday care',prescription:Boolean(item.requires_prescription),description:item.description||'Product details will be confirmed by the dispensing pharmacy.',price:null,art:'art-sage',imageUrl:item.front_image_url||item.image_url||undefined,imageSourceUrl:item.front_image_source_url||item.image_source_url||item.product_source_url||undefined,frontImageUrl:item.front_image_url||item.image_url||undefined,backImageUrl:item.back_image_url||undefined,frontImageVerified:Boolean(item.front_image_verified),backImageVerified:Boolean(item.back_image_verified),frontImageSourceUrl:item.front_image_source_url||item.image_source_url||undefined,backImageSourceUrl:item.back_image_source_url||undefined,composition:item.composition||undefined,excipients:item.excipients||undefined,manufacturer:item.manufacturer||undefined,labelSourceUrl:item.label_source_url||undefined})));};void load();return()=>{active=false;};},[]);
   useEffect(()=>{if(!isSupabaseConfigured){setAuthReady(true);return;}supabase.auth.getSession().then(({data})=>{setSession(data.session);setAuthReady(true);});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));return()=>subscription.unsubscribe();},[]);
   const addToCart=(product:Product)=>setCart(prev=>{const found=prev.find(x=>x.id===product.id);if(found)return prev.map(x=>x.id===product.id?{...x,quantity:Math.min(50,x.quantity+1)}:x);return [...prev,{...product,quantity:1}];});
   const count=cart.reduce((n,x)=>n+x.quantity,0);

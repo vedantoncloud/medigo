@@ -495,3 +495,19 @@ body{background:var(--premium-ivory);color:#24352b}
 .product-summary{margin:8px 0 0;color:#697766;font-size:10px;line-height:1.55;min-height:31px;}
 .product-short-description{font-weight:700;color:#40523a;}
 @media(max-width:650px){.product-summary{font-size:8px;line-height:1.45;min-height:29px;}}
+
+
+/* Verified two-sided pack gallery: no synthetic medicine-carton artwork. */
+.product-card-gallery{height:188px;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 10px 28px;margin:6px 0 12px;border-radius:12px;background:#f2f4ed;overflow:hidden}
+.product-card-image-slot{position:relative;min-width:0;display:grid;place-items:center;overflow:hidden;border:1px solid #e1e6da;border-radius:8px;background:linear-gradient(145deg,#fbfcf8,#edf1e8)}
+.product-card-image-slot img{width:100%;height:100%;object-fit:contain;padding:8px}
+.pack-side-label{position:absolute;z-index:1;top:7px;left:7px;padding:3px 6px;border-radius:4px;background:#e7eddd;color:#586747;font-size:7px;font-weight:800;letter-spacing:1px}
+.pack-slot-pending{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px;text-align:center;color:#7d896f}
+.pack-slot-pending svg{opacity:.7}
+.pack-slot-pending strong{font:700 9px Manrope,sans-serif;color:#586747}
+.pack-slot-pending small{font-size:7px;color:#929b89}
+.pack-gallery-status{position:absolute;left:11px;right:11px;bottom:8px;display:flex;align-items:center;justify-content:center;gap:5px;color:#87927d;font-size:7px;letter-spacing:.15px}
+.pack-photo-pending{background:linear-gradient(145deg,#f5f7f0,#e9eee3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#78866a;text-align:center;padding:16px}
+.pack-pending-icon{width:48px;height:48px;border:1px solid #dce4d3;border-radius:14px;display:grid;place-items:center;background:#ffffff80}
+.pack-photo-pending strong{font:700 11px Manrope,sans-serif;color:#586747}
+.pack-photo-pending>span{font-size:8px;color:#899582}
